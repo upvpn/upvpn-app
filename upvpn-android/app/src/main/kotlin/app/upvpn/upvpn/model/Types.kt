@@ -222,7 +222,8 @@ data class ServerReady(
     val publicKey: String,
     val ipv4Endpoint: String, // TODO: socketaddr
     @Serializable(with = Inet4AddressSerializer::class)
-    val privateIpv4: java.net.Inet4Address
+    val privateIpv4: java.net.Inet4Address,
+    val presharedKey: String? = null
 )
 
 @Serializable

@@ -237,6 +237,7 @@ fun Pair<Interface, ServerReady>.toConfig(): Config {
         .parsePublicKey(serverReady.publicKey)
         .parseAllowedIPs("0.0.0.0/0, ::0/0")
         .setPersistentKeepalive(25)
+        .apply { serverReady.presharedKey?.let { parsePreSharedKey(it) } }
         .build()
 
     return Config.Builder()

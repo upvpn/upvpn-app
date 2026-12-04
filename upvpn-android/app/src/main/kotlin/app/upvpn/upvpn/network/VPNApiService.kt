@@ -66,7 +66,7 @@ interface VPNApiService {
     @POST("v1/dedicated-servers/play-purchases")
     suspend fun postPlayPurchase(@Body request: PlayPurchaseRequest): ApiResponse<Unit>
 
-    @POST("v1/new-vpn-session")
+    @POST("v2/new-vpn-session")
     suspend fun newVpnSession(@Body request: NewSession): ApiResponse<Accepted>
 
     @POST("v1/vpn-session-status")
