@@ -224,7 +224,13 @@ data class ServerReady(
     @Serializable(with = Inet4AddressSerializer::class)
     val privateIpv4: java.net.Inet4Address,
     val presharedKey: String? = null
-)
+) {
+    // what a log line prints: the preshared key is a secret and is never in it
+    override fun toString(): String =
+        "ServerReady(requestId=$requestId, vpnSessionUuid=$vpnSessionUuid, publicKey=$publicKey, " +
+                "ipv4Endpoint=$ipv4Endpoint, privateIpv4=$privateIpv4, " +
+                "presharedKey=${if (presharedKey == null) "none" else "set"})"
+}
 
 @Serializable
 data class Ended(

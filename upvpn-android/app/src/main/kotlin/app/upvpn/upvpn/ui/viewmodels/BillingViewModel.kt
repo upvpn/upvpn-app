@@ -496,6 +496,17 @@ class BillingViewModel(
 
     /** The billing client once connected, null when it does not connect in a few seconds. */
     private suspend fun connectedBillingClient(): BillingClient? {
+        // The connection is given up after a few attempts (Play not signed in, or not
+        // reachable, when the app started): asking again starts it again, or "Try Again"
+        // could never work until the app is restarted.
+        val client = billingClient
+        if (client != null && client.isReady.not()
+            && client.connectionState != BillingClient.ConnectionState.CONNECTING
+            && retryJob?.isActive != true
+        ) {
+            retryCount = 0
+            startBillingConnection()
+        }
         withTimeoutOrNull(5_000) { billingReady.first { it } }
         return billingClient?.takeIf { it.isReady }
     }

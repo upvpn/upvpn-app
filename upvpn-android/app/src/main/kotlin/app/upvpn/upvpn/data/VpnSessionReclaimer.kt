@@ -10,7 +10,13 @@ class VpnSessionReclaimer(
 ) {
     private val tag = "VPNSessionReclaimer"
 
-    suspend fun reclaim(scope: CoroutineScope) {
+    /**
+     * [quick]: for the run a new session waits for. Each session is asked to end once, and
+     * the run stops at the first that cannot be ended: on a network where requests time out,
+     * the sessions left over would otherwise hold up every connect for the timeouts and
+     * retries of each. What is left is ended another time.
+     */
+    suspend fun reclaim(scope: CoroutineScope, quick: Boolean = false) {
         Log.i(tag, "Reclaiming")
         // requests to be reclaimed
         val requestIds = vpnDatabase.vpnSessionDao().toReclaim()
@@ -20,8 +26,14 @@ class VpnSessionReclaimer(
         } else {
             for (requestId in requestIds) {
                 Log.i(tag, "Reclaiming $requestId")
-                val job = vpnSessionRepository.endVpnSession(scope, requestId, "reclaimed")
+                val job = vpnSessionRepository.endVpnSession(
+                    scope, requestId, "reclaimed", attempts = if (quick) 1 else 3
+                )
                 job.join()
+                if (quick && vpnDatabase.vpnSessionDao().withRequestId(requestId) != null) {
+                    Log.i(tag, "Could not reclaim $requestId, leaving the rest for later")
+                    return
+                }
             }
         }
     }
