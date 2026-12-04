@@ -91,8 +91,11 @@ class DefaultVPNSessionRepository(
             val newSession =
                 NewSession(vpnSessionDb.requestId, deviceDb!!.uniqueId, vpnSessionDb.code)
 
-            val acceptedResult =
-                vpnApiService.newVpnSession(newSession).toResult().mapError { e -> e.message }
+            // retried when no answer came (a timeout, a dropped connection): the server answers
+            // a request id it already accepted with the same session, so asking again is safe
+            val acceptedResult = retryOnClientException {
+                vpnApiService.newVpnSession(newSession).toResult()
+            }.mapError { e -> e.message }
 
             val response = acceptedResult.map {
                 val updatedVpnSessionDb = vpnSessionDb.copy(sessionUUID = it.vpnSessionUuid)
@@ -129,8 +132,13 @@ class DefaultVPNSessionRepository(
             }
 
             response.onFailure {
-                // remove vpn session
-                vpnDatabase.vpnSessionDao().delete(vpnSessionDb)
+                // the server may have accepted the session though no answer came back: kept
+                // and marked, so that the reclaimer ends it before the next session if
+                // ending it now fails or is cut short
+                vpnDatabase.vpnSessionDao().markForDeletion(requestId)
+                // ends whatever the server made of the request, by its request id, and
+                // removes it here once the server confirmed
+                endVpnSession(this, requestId, "new session failed").join()
             }
 
         }
