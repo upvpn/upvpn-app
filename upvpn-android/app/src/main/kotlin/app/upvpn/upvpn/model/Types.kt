@@ -136,6 +136,9 @@ data class Location(
     val price: Price? = null,
     val geo: Geo? = null,
     val isDefault: Boolean = false,
+    // name of the dedicated server this stands for (see DedicatedServer.toLocation),
+    // null for a location: code is then the code of the server
+    val dedicatedName: String? = null,
 ) : Parcelable
 
 /**

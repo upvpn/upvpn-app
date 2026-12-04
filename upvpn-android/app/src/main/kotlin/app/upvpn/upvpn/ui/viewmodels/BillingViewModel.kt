@@ -7,6 +7,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.upvpn.upvpn.BuildConfig
 import app.upvpn.upvpn.data.PlanRepository
+import app.upvpn.upvpn.data.VPNRepository
+import app.upvpn.upvpn.model.CatalogOffering
+import app.upvpn.upvpn.model.DedicatedDataPack
+import app.upvpn.upvpn.model.DedicatedServer
+import app.upvpn.upvpn.model.PlayPurchaseRequest
+import app.upvpn.upvpn.model.STORE_PLAY
+import app.upvpn.upvpn.model.StoreOrderRequest
+import app.upvpn.upvpn.model.availability
+import app.upvpn.upvpn.ui.state.CatalogRow
+import app.upvpn.upvpn.ui.state.CatalogState
+import app.upvpn.upvpn.ui.state.DataPackRow
+import app.upvpn.upvpn.ui.state.DataPackSheet
+import app.upvpn.upvpn.ui.state.DataPacksState
+import app.upvpn.upvpn.ui.state.DedicatedStoreEvent
+import app.upvpn.upvpn.ui.state.DedicatedStoreUiState
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingClient.ProductType
@@ -15,20 +30,28 @@ import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.queryProductDetails
+import com.android.billingclient.api.queryPurchasesAsync
 import com.github.michaelbull.result.fold
+import com.github.michaelbull.result.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 data class ProductInfo(
@@ -97,9 +120,43 @@ fun ProductInfo.buyButtonText(): String {
     }
 }
 
+/**
+ * Whether [productId] is a product of the plans (prepaid balance, yearly subscription),
+ * including those no longer for sale. Every other product bought in the app belongs to a
+ * dedicated server: those are named by the backend, so they are known only as "not a plan".
+ */
+fun isPlanProduct(productId: String): Boolean =
+    productId.startsWith("prepaid.") || productId.startsWith("subscription.")
+
+/**
+ * The price a subscription renews at, as the store formats it, of the base plan or offer
+ * the billing flow is launched with (the first): its last phase, the ones before being
+ * an introductory price or a free trial.
+ */
+private fun ProductDetails.recurringPrice(): String? =
+    subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()
+        ?.formattedPrice
+
+private const val PLAY_UNREACHABLE = "Couldn't reach Google Play. Please try again."
+
+private fun BillingResult.failureMessage(): String = when (responseCode) {
+    BillingResponseCode.BILLING_UNAVAILABLE ->
+        "Purchases are not available on this device. Check that you are signed in to Google Play."
+
+    BillingResponseCode.ITEM_UNAVAILABLE -> "This is not available for purchase right now."
+    BillingResponseCode.ITEM_ALREADY_OWNED ->
+        "Your Google account already has this. Manage it in your Google Play subscriptions."
+
+    BillingResponseCode.SERVICE_UNAVAILABLE,
+    BillingResponseCode.SERVICE_DISCONNECTED,
+    BillingResponseCode.NETWORK_ERROR -> PLAY_UNREACHABLE
+
+    else -> "The purchase could not be completed. Please try again."
+}
 
 class BillingViewModel(
     private val planRepository: PlanRepository,
+    private val vpnRepository: VPNRepository,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
     private val tag = "BillingViewModel"
@@ -131,6 +188,19 @@ class BillingViewModel(
     private val _isPurchasing = MutableStateFlow<Boolean>(false)
     val isPurchasing = _isPurchasing.asStateFlow()
 
+    private val _dedicatedStoreState = MutableStateFlow(DedicatedStoreUiState())
+    val dedicatedStoreState = _dedicatedStoreState.asStateFlow()
+
+    // products of dedicated offerings and data packs as Play last returned them, by id
+    private val dedicatedProducts = ConcurrentHashMap<String, ProductDetails>()
+
+    // ids of the subscriptions the Google account of the device has, of whichever UpVPN
+    // account: Play sells an account one subscription of a product
+    @Volatile
+    private var ownedSubscriptionIds: Set<String> = setOf()
+
+    private val billingReady = MutableStateFlow(false)
+
     private fun getRetryDelay(): Long {
         return min(1L shl retryCount, 64) * 1000
     }
@@ -148,7 +218,10 @@ class BillingViewModel(
     }
 
     fun initializeBillingClient(context: Context) {
-        if (billingClient?.isReady == true) {
+        if (billingClient?.isReady == true
+            // asked for again (by another screen) before the connection is up
+            || billingClient?.connectionState == BillingClient.ConnectionState.CONNECTING
+        ) {
             return
         }
 
@@ -183,6 +256,7 @@ class BillingViewModel(
                 Log.d(tag, "Purchase error: ${billingResult.debugMessage}")
             }
             _isPurchasing.update { false }
+            onDedicatedPurchasesUpdated(billingResult, purchases.orEmpty())
         }
 
 
@@ -196,6 +270,9 @@ class BillingViewModel(
                         }
                         retryCount = 0
                         retryJob?.cancel()
+                        billingReady.update { true }
+                        // a dedicated purchase the backend was not told about, if any
+                        syncDedicatedPurchases()
                         // Fetch products once connection is established
                         viewModelScope.launch {
                             fetchProducts()
@@ -215,6 +292,7 @@ class BillingViewModel(
                 if (BuildConfig.DEBUG) {
                     Log.d(tag, "Billing service disconnected")
                 }
+                billingReady.update { false }
                 retryConnection()
             }
         })
@@ -409,6 +487,353 @@ class BillingViewModel(
                 _purchaseError.update { it }
             }
         )
+    }
+
+    // Dedicated servers and data packs. Unlike a plan purchase, which reaches the backend
+    // only through Google's notifications, these are also posted to it: the backend then
+    // verifies the purchase with Google, creates the server (or adds the data) and
+    // acknowledges or consumes the purchase itself. The app must do neither.
+
+    /** The billing client once connected, null when it does not connect in a few seconds. */
+    private suspend fun connectedBillingClient(): BillingClient? {
+        withTimeoutOrNull(5_000) { billingReady.first { it } }
+        return billingClient?.takeIf { it.isReady }
+    }
+
+    /**
+     * Asks Play for the products of the backend's catalog, remembered in
+     * [dedicatedProducts]; one Play does not return is forgotten. False when Play could
+     * not be asked.
+     */
+    private suspend fun queryDedicatedProducts(productIds: List<String>, type: String): Boolean {
+        if (productIds.isEmpty()) {
+            return true
+        }
+        val client = connectedBillingClient() ?: return false
+        val params = QueryProductDetailsParams.newBuilder().setProductList(
+            productIds.map {
+                QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(it)
+                    .setProductType(type)
+                    .build()
+            }
+        ).build()
+        val result = client.queryProductDetails(params)
+        if (result.billingResult.responseCode != BillingResponseCode.OK) {
+            if (BuildConfig.DEBUG) {
+                Log.d(tag, "dedicated products: ${result.billingResult.debugMessage}")
+            }
+            return false
+        }
+        productIds.forEach { dedicatedProducts.remove(it) }
+        result.productDetailsList?.forEach { dedicatedProducts[it.productId] = it }
+        return true
+    }
+
+    /** Remembers the subscriptions the Google account has; what was known stays on failure. */
+    private suspend fun queryOwnedSubscriptions() {
+        val client = connectedBillingClient() ?: return
+        val result = client.queryPurchasesAsync(
+            QueryPurchasesParams.newBuilder().setProductType(ProductType.SUBS).build()
+        )
+        if (result.billingResult.responseCode == BillingResponseCode.OK) {
+            ownedSubscriptionIds = result.purchasesList
+                .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                .flatMap { it.products }
+                .toSet()
+        }
+    }
+
+    /** Servers for sale: the catalog of the backend with the prices of Play. */
+    fun loadDedicatedCatalog() {
+        // a catalog already shown stays while it is loaded again
+        _dedicatedStoreState.update {
+            if (it.catalog is CatalogState.Loaded) it else it.copy(catalog = CatalogState.Loading)
+        }
+        viewModelScope.launch {
+            val catalog = vpnRepository.getDedicatedStoreCatalog(STORE_PLAY).fold(
+                success = { offerings ->
+                    val productIds = offerings.mapNotNull { it.productId }.distinct()
+                    if (queryDedicatedProducts(productIds, ProductType.SUBS)) {
+                        queryOwnedSubscriptions()
+                        CatalogState.Loaded(offerings.map { it.toCatalogRow() })
+                    } else {
+                        CatalogState.Error(PLAY_UNREACHABLE)
+                    }
+                },
+                failure = { CatalogState.Error(it) }
+            )
+            _dedicatedStoreState.update { it.copy(catalog = catalog) }
+        }
+    }
+
+    private fun CatalogOffering.toCatalogRow(): CatalogRow {
+        val price = productId?.let { dedicatedProducts[it] }?.recurringPrice()
+        return CatalogRow(
+            offering = this,
+            price = price,
+            // a product without a price to show cannot be bought either
+            availability = availability(
+                if (price != null) setOfNotNull(productId) else setOf(),
+                ownedSubscriptionIds
+            ),
+            subscribedElsewhere = subscribed.not() && productId != null
+                    && productId in ownedSubscriptionIds
+        )
+    }
+
+    /** Opens the sheet to add data to [server], with the packs sold for it in Play. */
+    fun openDataPacks(server: DedicatedServer) {
+        _dedicatedStoreState.update { it.copy(dataPackSheet = DataPackSheet(server)) }
+        viewModelScope.launch {
+            val packs = vpnRepository.getDedicatedDataPacks(server.code, STORE_PLAY).fold(
+                success = { packs ->
+                    val productIds = packs.mapNotNull { it.productId }.distinct()
+                    if (queryDedicatedProducts(productIds, ProductType.INAPP)) {
+                        DataPacksState.Loaded(packs.map { pack ->
+                            DataPackRow(
+                                pack,
+                                pack.productId?.let { dedicatedProducts[it] }
+                                    ?.oneTimePurchaseOfferDetails?.formattedPrice
+                            )
+                        })
+                    } else {
+                        DataPacksState.Error(PLAY_UNREACHABLE)
+                    }
+                },
+                failure = { DataPacksState.Error(it) }
+            )
+            _dedicatedStoreState.update { value ->
+                // unless the sheet was closed, or opened for another server, meanwhile
+                if (value.dataPackSheet?.server?.code == server.code) {
+                    value.copy(dataPackSheet = value.dataPackSheet.copy(packs = packs))
+                } else {
+                    value
+                }
+            }
+        }
+    }
+
+    fun closeDataPacks() {
+        _dedicatedStoreState.update { it.copy(dataPackSheet = null) }
+    }
+
+    fun clearDedicatedStoreMessage() {
+        _dedicatedStoreState.update { it.copy(message = null) }
+    }
+
+    fun ackDedicatedStoreEvent() {
+        _dedicatedStoreState.update { it.copy(event = null) }
+    }
+
+    /** What was shown to the user who signed out is not for the next one. */
+    fun clearDedicatedStore() {
+        _dedicatedStoreState.update { DedicatedStoreUiState() }
+    }
+
+    fun buyDedicatedServer(activity: Activity?, offering: CatalogOffering) {
+        startDedicatedPurchase(
+            activity,
+            offering.productId,
+            StoreOrderRequest(store = STORE_PLAY, offeringCode = offering.code)
+        )
+    }
+
+    fun buyDataPack(activity: Activity?, server: DedicatedServer, pack: DedicatedDataPack) {
+        startDedicatedPurchase(
+            activity,
+            pack.productId,
+            StoreOrderRequest(store = STORE_PLAY, packId = pack.id, serverCode = server.code)
+        )
+    }
+
+    private fun startDedicatedPurchase(
+        activity: Activity?,
+        productId: String?,
+        request: StoreOrderRequest
+    ) {
+        val productDetails = productId?.let { dedicatedProducts[it] }
+        if (activity == null || productDetails == null) {
+            _dedicatedStoreState.update {
+                it.copy(message = "This is not available for purchase right now.")
+            }
+            return
+        }
+        // one purchase at a time
+        if (_dedicatedStoreState.getAndUpdate { it.copy(isPurchasing = true) }.isPurchasing) {
+            return
+        }
+        viewModelScope.launch {
+            val failure = launchDedicatedBillingFlow(activity, productDetails, request)
+            if (failure != null) {
+                _dedicatedStoreState.update { it.copy(isPurchasing = false, message = failure) }
+            }
+            // launched: purchasesUpdatedListener is told how it went
+        }
+    }
+
+    /** Orders from the backend, then starts the purchase in Play. A message when it fails. */
+    private suspend fun launchDedicatedBillingFlow(
+        activity: Activity,
+        productDetails: ProductDetails,
+        request: StoreOrderRequest
+    ): String? {
+        val client = connectedBillingClient() ?: return PLAY_UNREACHABLE
+        val deviceId = planRepository.getEmailAndDeviceId().getOrElse { return it }.deviceId
+        // the message of the API says why not: no longer sold, limit of servers reached, ...
+        val order = vpnRepository.createDedicatedStoreOrder(request).getOrElse { return it }
+        if (order.productId != null && order.productId != productDetails.productId) {
+            // the backend now sells this as another product than the one listed
+            return "This offer has changed. Reload and try again."
+        }
+
+        val params = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(productDetails)
+        // a subscription is bought through its first base plan or offer
+        productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken?.let {
+            params.setOfferToken(it)
+        }
+
+        val billingFlowParams = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(params.build()))
+            // the device, exactly as for a plan; the order is what ties the purchase to
+            // the user, the server name and (for a data pack) the server
+            .setObfuscatedAccountId(deviceId.toString())
+            .setObfuscatedProfileId(order.orderId)
+            .build()
+
+        val result = client.launchBillingFlow(activity, billingFlowParams)
+        if (result.responseCode != BillingResponseCode.OK) {
+            if (BuildConfig.DEBUG) {
+                Log.d(tag, result.debugMessage)
+            }
+            return result.failureMessage()
+        }
+        return null
+    }
+
+    private fun onDedicatedPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>) {
+        val dedicatedPurchases = purchases.filter { purchase ->
+            purchase.products.any { isPlanProduct(it).not() }
+        }
+        val isPurchasing = _dedicatedStoreState.value.isPurchasing
+
+        when {
+            billingResult.responseCode == BillingResponseCode.OK && dedicatedPurchases.isNotEmpty() ->
+                viewModelScope.launch { onDedicatedPurchases(dedicatedPurchases) }
+
+            // about a plan
+            isPurchasing.not() -> {}
+
+            billingResult.responseCode == BillingResponseCode.OK
+                    || billingResult.responseCode == BillingResponseCode.USER_CANCELED ->
+                _dedicatedStoreState.update { it.copy(isPurchasing = false) }
+
+            else -> {
+                _dedicatedStoreState.update {
+                    it.copy(isPurchasing = false, message = billingResult.failureMessage())
+                }
+                if (billingResult.responseCode == BillingResponseCode.ITEM_ALREADY_OWNED) {
+                    // owned, but no server or data came of it: tell the backend again
+                    syncDedicatedPurchases()
+                }
+            }
+        }
+    }
+
+    private suspend fun onDedicatedPurchases(purchases: List<Purchase>) {
+        var posted = false
+        var pending = false
+        var error: String? = null
+        var typeUnknown = false
+
+        for (purchase in purchases) {
+            if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
+                // e.g. a payment in cash: Play reports it again once paid
+                pending = true
+                continue
+            }
+            for (productId in purchase.products.filterNot(::isPlanProduct)) {
+                val type = dedicatedProducts[productId]?.productType
+                if (type == null) {
+                    typeUnknown = true
+                    continue
+                }
+                postDedicatedPurchase(productId, purchase, type).fold(
+                    success = { posted = true },
+                    failure = { error = it }
+                )
+            }
+        }
+
+        _dedicatedStoreState.update {
+            it.copy(
+                isPurchasing = false,
+                dataPackSheet = if (posted) null else it.dataPackSheet,
+                event = if (posted) DedicatedStoreEvent.PurchaseCompleted else it.event,
+                message = when {
+                    error != null -> "Your purchase went through, but we could not confirm it " +
+                            "yet ($error). There is nothing more to pay: it will show up shortly."
+
+                    pending -> "Your payment is pending. What you bought will show up once " +
+                            "the payment completes."
+
+                    else -> it.message
+                }
+            )
+        }
+
+        if (typeUnknown) {
+            // not bought from a list this view model loaded: Play knows what it is
+            syncDedicatedPurchases()
+        }
+    }
+
+    private suspend fun postDedicatedPurchase(productId: String, purchase: Purchase, type: String) =
+        vpnRepository.postPlayPurchase(
+            PlayPurchaseRequest(
+                productId = productId,
+                purchaseToken = purchase.purchaseToken,
+                subscription = type == ProductType.SUBS
+            )
+        )
+
+    /**
+     * Tells the backend about the purchases of dedicated products it has not processed
+     * yet, which it acknowledges (or consumes) when it does: the retry of a post which
+     * failed after a purchase. Purchases of plans are left alone.
+     */
+    fun syncDedicatedPurchases() {
+        viewModelScope.launch {
+            val client = connectedBillingClient() ?: return@launch
+            var posted = false
+            for (type in listOf(ProductType.SUBS, ProductType.INAPP)) {
+                val result = client.queryPurchasesAsync(
+                    QueryPurchasesParams.newBuilder().setProductType(type).build()
+                )
+                if (result.billingResult.responseCode != BillingResponseCode.OK) {
+                    continue
+                }
+                for (purchase in result.purchasesList) {
+                    if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED
+                        || purchase.isAcknowledged
+                    ) {
+                        continue
+                    }
+                    for (productId in purchase.products.filterNot(::isPlanProduct)) {
+                        postDedicatedPurchase(productId, purchase, type).fold(
+                            success = { posted = true },
+                            failure = { Log.i(tag, "dedicated purchase not posted: $it") }
+                        )
+                    }
+                }
+            }
+            if (posted) {
+                _dedicatedStoreState.update {
+                    it.copy(event = it.event ?: DedicatedStoreEvent.ServersChanged)
+                }
+            }
+        }
     }
 
     override fun onCleared() {

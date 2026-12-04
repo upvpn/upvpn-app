@@ -10,13 +10,20 @@ import app.upvpn.upvpn.data.db.toDbLocation
 import app.upvpn.upvpn.data.db.toDeviceInfo
 import app.upvpn.upvpn.data.db.toModelLocation
 import app.upvpn.upvpn.model.AddDeviceRequest
+import app.upvpn.upvpn.model.CatalogOffering
+import app.upvpn.upvpn.model.DedicatedDataPack
+import app.upvpn.upvpn.model.DedicatedServer
 import app.upvpn.upvpn.model.Location
 import app.upvpn.upvpn.model.OnlyEmail
+import app.upvpn.upvpn.model.PlayPurchaseRequest
+import app.upvpn.upvpn.model.StoreOrder
+import app.upvpn.upvpn.model.StoreOrderRequest
 import app.upvpn.upvpn.model.SsoAddDeviceRequest
 import app.upvpn.upvpn.model.SsoCredentials
 import app.upvpn.upvpn.model.UserCredentials
 import app.upvpn.upvpn.model.UserCredentialsWithCode
 import app.upvpn.upvpn.network.VPNApiService
+import app.upvpn.upvpn.network.retryOnClientException
 import app.upvpn.upvpn.network.toResult
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
@@ -39,6 +46,19 @@ interface VPNRepository {
     suspend fun getLocations(): Result<List<Location>, String>
     /** Locations as last received from the API, to show until [getLocations] responds. */
     suspend fun getCachedLocations(): List<Location>
+    /** Dedicated servers of the user, none for most users. */
+    suspend fun getDedicatedServers(): Result<List<DedicatedServer>, String>
+    /** Dedicated servers the user can buy in [store], with the product of the store for each. */
+    suspend fun getDedicatedStoreCatalog(store: String): Result<List<CatalogOffering>, String>
+    /** Data packs sold in [store] for the server [serverCode]. */
+    suspend fun getDedicatedDataPacks(
+        serverCode: String,
+        store: String
+    ): Result<List<DedicatedDataPack>, String>
+    /** To call right before a store purchase: the order ties the purchase to the user. */
+    suspend fun createDedicatedStoreOrder(request: StoreOrderRequest): Result<StoreOrder, String>
+    /** Tells the API about a Google Play purchase of a dedicated product; safe to repeat. */
+    suspend fun postPlayPurchase(request: PlayPurchaseRequest): Result<Unit, String>
     suspend fun getUser(): User?
     suspend fun getRecentLocations(limit: Int): List<Location>
     suspend fun addRecentLocation(location: Location)
@@ -195,6 +215,37 @@ class DefaultVPNRepository(
 
     override suspend fun getCachedLocations(): List<Location> {
         return vpnDatabase.locationDao().getLocations().map { it.toModelLocation() }
+    }
+
+    override suspend fun getDedicatedServers(): Result<List<DedicatedServer>, String> {
+        return vpnApiService.getDedicatedServers().toResult()
+            .map { it.servers }
+            .mapError { e -> e.message }
+    }
+
+    override suspend fun getDedicatedStoreCatalog(store: String): Result<List<CatalogOffering>, String> {
+        return vpnApiService.getDedicatedStoreCatalog(store).toResult()
+            .mapError { e -> e.message }
+    }
+
+    override suspend fun getDedicatedDataPacks(
+        serverCode: String,
+        store: String
+    ): Result<List<DedicatedDataPack>, String> {
+        return vpnApiService.getDedicatedServer(serverCode, store).toResult()
+            .map { it.dataPacks }
+            .mapError { e -> e.message }
+    }
+
+    override suspend fun createDedicatedStoreOrder(request: StoreOrderRequest): Result<StoreOrder, String> {
+        return vpnApiService.createDedicatedStoreOrder(request).toResult()
+            .mapError { e -> e.message }
+    }
+
+    override suspend fun postPlayPurchase(request: PlayPurchaseRequest): Result<Unit, String> {
+        // the purchase is already paid for, and the API accepts it any number of times
+        return retryOnClientException { vpnApiService.postPlayPurchase(request).toResult() }
+            .mapError { e -> e.message }
     }
 
     override suspend fun getRecentLocations(limit: Int): List<Location> {

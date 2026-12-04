@@ -16,6 +16,10 @@ fun List<Location>.toCountries(): List<Country> =
 fun List<Location>.defaultLocation(): Location? =
     this.filter { it.isDefault }.randomOrNull() ?: this.firstOrNull()
 
+/** Whether this stands for a dedicated server of the user rather than a location. */
+val Location.isDedicated: Boolean
+    get() = this.dedicatedName != null
+
 val Location.tier: LocationTier?
     get() = this.price?.tier
 
