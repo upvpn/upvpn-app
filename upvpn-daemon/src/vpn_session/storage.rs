@@ -96,6 +96,7 @@ impl VpnSessionStorage {
             server_ipv4_endpoint: Set(None),
             server_private_ipv4: Set(None),
             server_public_key: Set(None),
+            server_preshared_key: Set(None),
             requested_at: Set(Utc::now().to_rfc3339()),
             mark_for_deletion: Set(false),
         };
@@ -131,10 +132,12 @@ impl VpnSessionStorage {
                 marked_result.rows_affected
             );
 
-            if let Some(vpn_session_uuid) = vpn_session.session_uuid {
+            // a request the server did not answer yet has no session uuid: it is ended by its
+            // request id, which the nil uuid stands for
+            if let Ok(request_id) = Uuid::parse_str(&vpn_session.request_id) {
                 return Ok(Some(SessionInfo {
-                    request_id: Uuid::parse_str(&vpn_session.request_id).unwrap(),
-                    vpn_session_id: Uuid::parse_str(&vpn_session_uuid).unwrap(),
+                    request_id,
+                    vpn_session_id: session_uuid_or_nil(vpn_session.session_uuid.as_deref()),
                 }));
             }
         } else {
@@ -167,16 +170,15 @@ impl VpnSessionStorage {
             .all(&self.db)
             .await
             .map(|sessions| {
+                // a request that was never answered has no session uuid, and is reclaimed too:
+                // the server may have accepted it (ended by request id, see session_uuid_or_nil)
                 sessions
                     .into_iter()
-                    .filter(|session| {
-                        session.session_uuid.is_some()
-                            && Uuid::parse_str(&session.session_uuid.as_ref().unwrap()).is_ok()
-                            && Uuid::parse_str(&session.request_id).is_ok()
-                    })
-                    .map(|session| SessionInfo {
-                        request_id: Uuid::parse_str(&session.request_id).unwrap(),
-                        vpn_session_id: Uuid::parse_str(&session.session_uuid.unwrap()).unwrap(),
+                    .filter_map(|session| {
+                        Some(SessionInfo {
+                            request_id: Uuid::parse_str(&session.request_id).ok()?,
+                            vpn_session_id: session_uuid_or_nil(session.session_uuid.as_deref()),
+                        })
                     })
                     .collect()
             })
@@ -194,6 +196,19 @@ impl VpnSessionStorage {
             )
             .filter(
                 upvpn_entity::vpn_session::Column::RequestId.eq(accepted.request_id.to_string()),
+            )
+            .exec(&self.db)
+            .await?;
+        Ok(())
+    }
+
+    /// Marks the request to be ended on the server by the reclaimer, until it is deleted
+    pub async fn mark_for_deletion(&self, request_id: Uuid) -> Result<(), DbErr> {
+        upvpn_entity::vpn_session::Entity::update_many()
+            .filter(upvpn_entity::vpn_session::Column::RequestId.eq(request_id.to_string()))
+            .col_expr(
+                upvpn_entity::vpn_session::Column::MarkForDeletion,
+                Expr::value(true),
             )
             .exec(&self.db)
             .await?;
@@ -322,6 +337,7 @@ impl VpnSessionStorage {
                     vpn_session.server_private_ipv4 =
                         Set(Some(server_ready.private_ipv4.to_string()));
                     vpn_session.server_public_key = Set(Some(server_ready.public_key));
+                    vpn_session.server_preshared_key = Set(server_ready.preshared_key);
 
                     vpn_session.update(&self.db).await?;
 
@@ -474,4 +490,12 @@ impl VpnSessionStorage {
             client_connected,
         })
     }
+}
+
+/// The session's uuid, or the nil uuid when the server never gave one: the server ends a
+/// session asked for with the nil uuid by its request id, whether or not it exists yet.
+fn session_uuid_or_nil(session_uuid: Option<&str>) -> Uuid {
+    session_uuid
+        .and_then(|uuid| Uuid::parse_str(uuid).ok())
+        .unwrap_or(Uuid::nil())
 }

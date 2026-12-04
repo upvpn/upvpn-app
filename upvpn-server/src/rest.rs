@@ -144,4 +144,26 @@ impl ServerRestApiWithAuth {
         };
         self.post("/api/v1/checkout", &checkout_request).await
     }
+
+    pub async fn dedicated_servers(&self) -> Result<DedicatedServers, RestError> {
+        self.get("/api/v1/dedicated-servers").await
+    }
+
+    pub async fn dedicated_server_catalog(&self) -> Result<Vec<DedicatedOffering>, RestError> {
+        self.get("/api/v1/dedicated-servers/catalog").await
+    }
+
+    pub async fn dedicated_server_checkout(
+        &self,
+        offering_code: &str,
+        name: Option<String>,
+    ) -> Result<CheckoutUrl, RestError> {
+        let checkout_request = DedicatedCheckoutRequest {
+            offering_code: offering_code.to_owned(),
+            name,
+            desktop: true,
+        };
+        self.post("/api/v1/dedicated-servers/checkout", &checkout_request)
+            .await
+    }
 }

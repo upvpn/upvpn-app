@@ -8834,6 +8834,7 @@ dependencies = [
  "chrono",
  "ipnetwork 0.20.0",
  "serde",
+ "serde_json",
  "serde_yaml",
  "talpid-types",
  "thiserror 1.0.50",

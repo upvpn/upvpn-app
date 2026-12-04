@@ -11,7 +11,10 @@ mod google_auth;
 mod state;
 mod system_tray;
 
-use commands::account::{account_info, checkout, user_plan};
+use commands::account::{
+    account_info, checkout, dedicated_server_catalog, dedicated_server_checkout, dedicated_servers,
+    user_plan,
+};
 use commands::auth::{cancel_google_sign_in, google_sign_in, is_signed_in, sign_in, sign_out};
 use commands::daemon_online::is_daemon_online;
 use commands::desktop_notification::send_desktop_notification;
@@ -60,6 +63,9 @@ fn main() {
             account_info,
             user_plan,
             checkout,
+            dedicated_servers,
+            dedicated_server_catalog,
+            dedicated_server_checkout,
         ])
         .plugin(
             tauri_plugin_log::Builder::default()

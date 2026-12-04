@@ -64,6 +64,9 @@ message ServerReady {
     string public_key = 3;
     string ipv4_endpoint = 4;
     string private_ipv4 = 5;
+    // WireGuard preshared key of the session (base64), to configure for the peer. Not set
+    // for a session started with NewVpnSession.
+    optional string preshared_key = 6;
 }
 
 message ClientConnected {
@@ -138,6 +141,9 @@ message AddDeviceResponse {
 service UpvpnService {
     // Vpn Session
     rpc NewVpnSession(NewSession) returns (Accepted);
+    // As NewVpnSession, and the session gets a WireGuard preshared key: ServerReady has it
+    // and the client must configure it.
+    rpc NewVpnSessionV2(NewSession) returns (Accepted);
     rpc EndVpnSession(EndSession) returns (Ended);
     rpc Connected(ClientConnected) returns (google.protobuf.Empty);
     rpc GetStatus(VpnSessionStatusRequest) returns (VpnSessionStatus);

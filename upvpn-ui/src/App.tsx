@@ -7,9 +7,11 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Locations from "./pages/Locations";
 import { LocationProvider } from "./context/LocationContext";
 import { VpnStatusProvider } from "./context/VpnStatusContext";
+import { DedicatedServerProvider } from "./context/DedicatedServerContext";
 import Settings from "./pages/Settings";
 import Help from "./pages/Help";
 import Plan from "./pages/Plan";
+import DedicatedCatalog from "./pages/DedicatedCatalog";
 import Refer from "./pages/Refer";
 import { NotificationProvider } from "./context/NotificationContext";
 import { AccountProvider } from "./context/AccountContext";
@@ -20,23 +22,29 @@ function App() {
     <HashRouter>
       <LocationProvider>
         <VpnStatusProvider>
-          <NotificationProvider>
-            <AccountProvider>
-              <Routes>
-                <Route element={<ProtectedRoute />}>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/locations" element={<Locations />} />
-                  <Route path="/settings" element={<Settings />} />
-                  <Route path="/help" element={<Help />} />
-                  <Route path="/plan" element={<Plan />} />
-                  <Route path="/refer" element={<Refer />} />
-                </Route>
-                <Route path="/daemon-offline" element={<DaemonOffline />} />
-                <Route path="/sign-in" element={<SignIn />} />
-              </Routes>
-              <NotificationDialog />
-            </AccountProvider>
-          </NotificationProvider>
+          <DedicatedServerProvider>
+            <NotificationProvider>
+              <AccountProvider>
+                <Routes>
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/locations" element={<Locations />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/help" element={<Help />} />
+                    <Route path="/plan" element={<Plan />} />
+                    <Route
+                      path="/dedicated-servers"
+                      element={<DedicatedCatalog />}
+                    />
+                    <Route path="/refer" element={<Refer />} />
+                  </Route>
+                  <Route path="/daemon-offline" element={<DaemonOffline />} />
+                  <Route path="/sign-in" element={<SignIn />} />
+                </Routes>
+                <NotificationDialog />
+              </AccountProvider>
+            </NotificationProvider>
+          </DedicatedServerProvider>
         </VpnStatusProvider>
       </LocationProvider>
       <Toaster />

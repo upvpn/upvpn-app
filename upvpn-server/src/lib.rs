@@ -125,7 +125,8 @@ impl<P: TokenProvider + 'static> ServerApi<P> {
         let mut request = tonic::Request::new(new_session.into());
         request.set_timeout(REQUEST_TIMEOUT_SECS);
         self.client
-            .new_vpn_session(request)
+            // v2: the session gets a WireGuard preshared key, given with ServerReady
+            .new_vpn_session_v2(request)
             .await
             .map(|response| response.into_inner().into())
     }

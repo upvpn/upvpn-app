@@ -32,6 +32,24 @@ pub enum VpnSessionError {
     Server(#[from] tonic::Status),
 }
 
+impl VpnSessionError {
+    /// Whether no answer came from the server: it could not be reached, or the request timed
+    /// out or was cut. The server may or may not have handled the request. Any other error
+    /// is the server's answer.
+    pub fn is_unanswered(&self) -> bool {
+        match self {
+            VpnSessionError::VpnSessionServiceDown | VpnSessionError::Connection(_) => true,
+            VpnSessionError::Server(status) => matches!(
+                status.code(),
+                tonic::Code::Unavailable
+                    | tonic::Code::DeadlineExceeded
+                    | tonic::Code::Cancelled
+                    | tonic::Code::Unknown
+            ),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct VpnSessionHandler {
     tx: mpsc::UnboundedSender<VpnSessionCommand>,
@@ -166,6 +184,26 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
     }
 
     async fn on_new_session_inner(
+        token_provider: impl TokenProvider + 'static,
+        new_session: NewSession,
+    ) -> Result<Accepted, VpnSessionError> {
+        // asked once more when no answer came: the server answers a request id it already
+        // accepted with the same session, so asking again is safe
+        let first = Self::new_session_once(token_provider.clone(), new_session.clone()).await;
+        match first {
+            Err(err) if err.is_unanswered() => {
+                tracing::warn!(
+                    "no answer to new session request {}, asking again: {err}",
+                    new_session.request_id
+                );
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                Self::new_session_once(token_provider, new_session).await
+            }
+            answered => answered,
+        }
+    }
+
+    async fn new_session_once(
         token_provider: impl TokenProvider + 'static,
         new_session: NewSession,
     ) -> Result<Accepted, VpnSessionError> {

@@ -6,7 +6,11 @@ import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
 import Spinner from "./Spinner";
+import DedicatedServerContext, {
+  DedicatedServerContextInterface,
+} from "../context/DedicatedServerContext";
 import { defaultLocation } from "../lib/util";
+import { isDedicatedLocation } from "../lib/dedicated";
 import LocationWarmColdIcon from "./LocationWarmColdIcon";
 
 type Props = {};
@@ -16,6 +20,10 @@ function LocationSelector({}: Props) {
   const { loadingLocations, selected, locations, getLocations } = useContext(
     LocationContext
   ) as LocationContextInterface;
+
+  const { servers } = useContext(
+    DedicatedServerContext
+  ) as DedicatedServerContextInterface;
 
   // When locations are loading display spinner
   if (loadingLocations) {
@@ -54,6 +62,12 @@ function LocationSelector({}: Props) {
     }`;
   }
 
+  // name is known only when dedicated servers are fetched
+  const dedicated = isDedicatedLocation(location);
+  const serverName = dedicated
+    ? servers.find((server) => server.code === location.code)?.name
+    : undefined;
+
   return (
     <button
       onClick={() => {
@@ -69,7 +83,17 @@ function LocationSelector({}: Props) {
           width: "1.5em",
         }}
       />
-      <div className="ml-2">{displayLocation}</div>
+      {dedicated ? (
+        <div className="ml-2 flex flex-col items-start gap-0.5 min-w-0">
+          <div>{displayLocation}</div>
+          <div className="flex gap-1 max-w-[11rem] text-xs font-normal normal-case">
+            {serverName && <span className="truncate">{serverName}</span>}
+            <span className="shrink-0 opacity-70">Dedicated server</span>
+          </div>
+        </div>
+      ) : (
+        <div className="ml-2">{displayLocation}</div>
+      )}
       <LocationWarmColdIcon location={location} arrow={true} />
     </button>
   );

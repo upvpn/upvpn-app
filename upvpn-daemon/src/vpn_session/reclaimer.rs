@@ -73,6 +73,9 @@ impl Reclaimer {
                             | crate::vpn_session::handler::VpnSessionError::Connection(_) => {
                                 // no-op reclaimer would re-run again
                             }
+                            // no answer either: it stays, to be reclaimed in the next run
+                            crate::vpn_session::handler::VpnSessionError::Server(_)
+                                if e.is_unanswered() => {}
                             crate::vpn_session::handler::VpnSessionError::Server(status) => {
                                 // did the best we can, delete it from local storage
                                 // this could happen when device is signed out in middle of reclaiming

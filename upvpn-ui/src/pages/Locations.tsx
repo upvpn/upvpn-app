@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import Layout from "../components/Layout";
 import Spinner from "../components/Spinner";
 import LocationList from "../components/LocationList";
+import DedicatedServerList from "../components/DedicatedServerList";
 import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
@@ -132,6 +133,7 @@ const Locations = (props: Props) => {
           <></>
         )}
         <div className="mx-3">
+          <DedicatedServerList enabled={listEnabled} search={search} />
           <LocationList enabled={listEnabled} locations={filtered} />
         </div>
       </div>

@@ -38,6 +38,7 @@ impl From<crate::proto::ServerReady> for upvpn_types::upvpn_server::ServerReady 
             public_key: value.public_key,
             ipv4_endpoint: value.ipv4_endpoint.parse().unwrap(),
             private_ipv4: Ipv4Addr::from_str(&value.private_ipv4).unwrap(),
+            preshared_key: value.preshared_key,
         }
     }
 }

@@ -61,6 +61,23 @@ function Help() {
             </div>
           )}
 
+          {/* Dedicated servers */}
+          <div>
+            <div className="text-xs font-semibold text-base-content/50 uppercase tracking-wider px-4 pb-1">
+              Dedicated Servers
+            </div>
+            <div className="bg-base-100 rounded-box p-4 text-sm leading-relaxed flex flex-col gap-2">
+              <p>
+                A server only you use, with a static IP address. Connect to it
+                with the UpVPN apps or the official WireGuard apps.
+              </p>
+              <p>
+                If its monthly data runs out, add a data pack. Added data
+                carries over until it is used or the subscription ends.
+              </p>
+            </div>
+          </div>
+
           {/* FAQ / Support */}
           <div>
             <div className="text-xs font-semibold text-base-content/50 uppercase tracking-wider px-4 pb-1">
@@ -68,12 +85,13 @@ function Help() {
             </div>
             <div className="bg-base-100 rounded-box p-4 text-sm leading-relaxed">
               <p>
-                Visit{" "}
+                Email us at{" "}
+                <span className="select-text">support@upvpn.app</span> and
+                we'll be happy to assist. You can also visit our{" "}
                 <a href="https://upvpn.app/faq/" target="_blank" className="link">
                   FAQ
-                </a>
-                {" "}
-                or email us at support@upvpn.app and we'll be happy to assist!
+                </a>{" "}
+                page.
               </p>
 
             </div>

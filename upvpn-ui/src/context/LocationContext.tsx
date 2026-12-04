@@ -12,7 +12,7 @@ export interface LocationContextInterface {
   selected?: Location;
   getLocations: () => void;
   getRecentLocations: () => void;
-  setLocation: (location: Location) => void;
+  setLocation: (location: Location | undefined) => void;
 }
 
 const LocationContext = createContext<LocationContextInterface | undefined>(
@@ -60,7 +60,7 @@ export const LocationProvider = ({ children }: { children: ReactNode }) => {
     fetchLocations();
   };
 
-  const setLocation = (location: Location) => {
+  const setLocation = (location: Location | undefined) => {
     setSelected(location);
   };
 

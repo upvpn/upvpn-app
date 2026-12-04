@@ -68,7 +68,12 @@ async fn generate_parameter(
                                 "failed to parse server ipv4 endpoint in vpn session model: {e:?}"
                             )
                         })?,
-                    psk: None,
+                    // the session's preshared key, mixed into the handshake on top of the
+                    // key exchange; a session without one connects as before
+                    psk: vpn_session
+                        .server_preshared_key
+                        .map(|key| preshared_key_from_base64(&key))
+                        .transpose()?,
                 },
                 exit_peer: None,
                 ipv4_gateway: vpn_session
@@ -121,5 +126,34 @@ impl TunnelParametersGenerator for ParameterGenerator {
                 }
             }
         })
+    }
+}
+
+/// A WireGuard preshared key from the base64 the server gives it in: 32 bytes
+fn preshared_key_from_base64(
+    key: &str,
+) -> Result<talpid_types::net::wireguard::PresharedKey, String> {
+    use base64::Engine as _;
+    let bytes: [u8; 32] = base64::engine::general_purpose::STANDARD
+        .decode(key)
+        .map_err(|e| format!("failed to decode preshared key from base64: {e}"))?
+        .try_into()
+        .map_err(|_| "preshared key is not 32 bytes".to_string())?;
+    Ok(talpid_types::net::wireguard::PresharedKey::from(Box::new(bytes)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_preshared_key_is_32_bytes_of_base64() {
+        let key = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+        assert_eq!(
+            preshared_key_from_base64(key).unwrap().as_bytes(),
+            b"0123456789abcdef0123456789abcdef"
+        );
+        assert!(preshared_key_from_base64("not base64").is_err());
+        assert!(preshared_key_from_base64("c2hvcnQ=").is_err());
     }
 }

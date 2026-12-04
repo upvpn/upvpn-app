@@ -20,3 +20,6 @@ thiserror = "1.0"
 serde_yaml = "0.9"
 ts-rs = { git = "https://github.com/Aleph-Alpha/ts-rs", rev = "b4ba8b81fd8833296e99285eae7608864c52e51e", features = ["serde-compat", "chrono-impl", "uuid-impl"] }
 
+
+[dev-dependencies]
+serde_json = "1.0"

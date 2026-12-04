@@ -2,7 +2,7 @@ use serde::Serialize;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use upvpn_server::rest::ServerRestApiWithAuth;
-use upvpn_types::rest::{PurchasePlan, UserPlan};
+use upvpn_types::rest::{DedicatedOffering, DedicatedServers, PurchasePlan, UserPlan};
 
 use crate::error::Error;
 
@@ -44,6 +44,47 @@ pub async fn checkout(purchase_plan: PurchasePlan, app_handle: AppHandle) -> Res
     let api = ServerRestApiWithAuth::new(account_info.token);
 
     let checkout_url = api.checkout(&purchase_plan).await?;
+
+    // complete the purchase in browser
+    app_handle
+        .opener()
+        .open_url(checkout_url.url, None::<&str>)
+        .map_err(|e| Error::Opener {
+            message: e.to_string(),
+        })?;
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn dedicated_servers() -> Result<DedicatedServers, Error> {
+    let account_info = daemon_account_info().await?;
+
+    let api = ServerRestApiWithAuth::new(account_info.token);
+
+    Ok(api.dedicated_servers().await?)
+}
+
+#[tauri::command]
+pub async fn dedicated_server_catalog() -> Result<Vec<DedicatedOffering>, Error> {
+    let account_info = daemon_account_info().await?;
+
+    let api = ServerRestApiWithAuth::new(account_info.token);
+
+    Ok(api.dedicated_server_catalog().await?)
+}
+
+#[tauri::command]
+pub async fn dedicated_server_checkout(
+    offering_code: String,
+    name: Option<String>,
+    app_handle: AppHandle,
+) -> Result<(), Error> {
+    let account_info = daemon_account_info().await?;
+
+    let api = ServerRestApiWithAuth::new(account_info.token);
+
+    let checkout_url = api.dedicated_server_checkout(&offering_code, name).await?;
 
     // complete the purchase in browser
     app_handle

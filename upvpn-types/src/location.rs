@@ -19,6 +19,14 @@ pub struct Location {
     pub estimate: Option<u32>,
 }
 
+impl Location {
+    /// A dedicated server is connected to by sending its code as location code
+    pub fn is_dedicated_server(&self) -> bool {
+        self.code
+            .starts_with(crate::rest::DEDICATED_SERVER_CODE_PREFIX)
+    }
+}
+
 impl Display for Location {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.state {

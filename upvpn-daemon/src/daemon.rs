@@ -483,10 +483,34 @@ impl Daemon {
             }
             Err(err) => {
                 tracing::error!("cannot connect: {err}");
-                // remove local record
+                // The server may have accepted the session though the request failed here (no
+                // answer came back): the record is kept and marked, and the request is ended
+                // on the server by its request id. Now, without holding up the failure; and
+                // if that does not get through, by the reclaimer.
                 self.vpn_session_storage
-                    .delete(new_session.request_id)
+                    .mark_for_deletion(request_id)
                     .await?;
+                let vpn_session_storage = self.vpn_session_storage.clone();
+                let vpn_session_handler = self.vpn_session_handler.clone();
+                tokio::spawn(async move {
+                    let end_session = EndSession {
+                        request_id,
+                        device_unique_id,
+                        // none was given: ended by request id
+                        vpn_session_uuid: uuid::Uuid::nil(),
+                        reason: "new session failed".into(),
+                    };
+                    match vpn_session_handler.end_session(end_session).await {
+                        Ok(_) => {
+                            let _ = vpn_session_storage.delete(request_id).await;
+                        }
+                        Err(err) => {
+                            tracing::warn!(
+                                "couldn't end failed request {request_id} on server, left to the reclaimer: {err}"
+                            );
+                        }
+                    }
+                });
                 // add notification about it
                 let notification = self
                     .state
@@ -503,13 +527,16 @@ impl Daemon {
         location: upvpn_types::location::Location,
     ) {
         tracing::info!("Connection requested to {location}");
-        let location_storage = self.location_storage.clone();
-        let location_to_add = location.clone();
-        tokio::spawn(async move {
-            if let Err(e) = location_storage.add_recent(location_to_add).await {
-                tracing::error!("failed to save recent location: {e}");
-            }
-        });
+        // dedicated servers are listed on their own, not in recent locations
+        if !location.is_dedicated_server() {
+            let location_storage = self.location_storage.clone();
+            let location_to_add = location.clone();
+            tokio::spawn(async move {
+                if let Err(e) = location_storage.add_recent(location_to_add).await {
+                    tracing::error!("failed to save recent location: {e}");
+                }
+            });
+        }
         Self::oneshot_send(tx, self.on_connect_inner(location).await, "on_connect");
     }
 

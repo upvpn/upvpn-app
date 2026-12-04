@@ -60,6 +60,9 @@ pub struct ServerReady {
     pub public_key: String,
     pub ipv4_endpoint: SocketAddr,
     pub private_ipv4: Ipv4Addr,
+    /// WireGuard's preshared key of the session, base64: configured for the peer. A session
+    /// started with NewVpnSessionV2 has one.
+    pub preshared_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

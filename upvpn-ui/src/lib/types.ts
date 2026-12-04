@@ -51,3 +51,48 @@ export type UserPlan =
 export type PurchasePlan =
     | { type: "PayAsYouGo"; content: number }
     | { type: "AnnualSubscription" };
+
+export interface DedicatedLocation {
+    city: string;
+    state?: string | null;
+    stateCode?: string | null;
+    country: string;
+    countryCode: string;
+}
+
+// status is a string: one unknown to this version of app is not connectable
+export interface DedicatedServer {
+    code: string;
+    name: string;
+    status: string;
+    offeringCode: string;
+    cloud: { code: string; name: string };
+    location: DedicatedLocation;
+    ipv4?: string | null;
+    ipv6?: string | null;
+    connections: { used: number; max: number };
+    data: { usedBytes: number; limitBytes: number; purchasedBytes: number };
+    period: {
+        endsAt?: string | null;
+        cancelAtPeriodEnd: boolean;
+        deleteAfter?: string | null;
+    };
+    billingSource: string;
+    createdAt?: string | null;
+}
+
+export interface DedicatedServers {
+    servers: DedicatedServer[];
+    limit: number;
+}
+
+export interface DedicatedOffering {
+    code: string;
+    displayName: string;
+    cloud: { code: string; name: string };
+    location: DedicatedLocation;
+    monthlyPriceCents: number;
+    currency: string;
+    dataAllowanceBytes: number;
+    maxConnections: number;
+}
