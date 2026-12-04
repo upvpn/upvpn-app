@@ -25,6 +25,7 @@ protocol VPNApiService {
     func getVpnSessionStatus(request: VpnSessionStatusRequest) async -> Result<VpnSessionStatus, ApiError>
 
     func endVpnSession(request: EndSessionApi) async -> Result<Ended, ApiError>
+    func endVpnSessionOnce(request: EndSessionApi) async -> Result<Ended, ApiError>
 
     func requestCode(onlyEmail: OnlyEmail) async -> Result<(), ApiError>
 
@@ -135,6 +136,13 @@ class DefaultVpnApiService: VPNApiService, PlanApiService {
     func endVpnSession(request: EndSessionApi) async -> Result<Ended, ApiError> {
         return await self.client.request("v1/end-vpn-session", method: .post, body: encodeToData(request),
                                          options: RequestOptions(maxRetries: 3, retryDelay: 0.2))
+            .mapError(mapClientError)
+    }
+
+    // asked once: for the caller that must not wait long and tries again another time
+    func endVpnSessionOnce(request: EndSessionApi) async -> Result<Ended, ApiError> {
+        return await self.client.request("v1/end-vpn-session", method: .post, body: encodeToData(request),
+                                         options: RequestOptions(maxRetries: 0, retryDelay: 0.2))
             .mapError(mapClientError)
     }
 

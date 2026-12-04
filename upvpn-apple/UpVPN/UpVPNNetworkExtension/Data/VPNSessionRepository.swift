@@ -76,7 +76,7 @@ class DefaultVPNSessionRepository : VPNSessionRepository {
             }
 
             // reclaim any past sessions
-            await VPNSessionReclaimer().run(deviceUniqueId: device.uniqueId, vpnApiService: self.vpnApiService)
+            await VPNSessionReclaimer().run(deviceUniqueId: device.uniqueId, vpnApiService: self.vpnApiService, quick: true)
 
             let newSession = NewSession(requestId: requestId,
                                         deviceUniqueId: device.uniqueId,
