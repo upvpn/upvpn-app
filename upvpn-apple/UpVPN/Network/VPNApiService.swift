@@ -120,7 +120,7 @@ class DefaultVpnApiService: VPNApiService, PlanApiService {
     }
     
     func newVpnSession(request: NewSession) async -> Result<Accepted, ApiError> {
-        return await self.client.request("v1/new-vpn-session", method: .post, body: encodeToData(request))
+        return await self.client.request("v2/new-vpn-session", method: .post, body: encodeToData(request))
             .mapError(mapClientError)
     }
     
