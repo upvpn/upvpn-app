@@ -120,7 +120,10 @@ class DefaultVpnApiService: VPNApiService, PlanApiService {
     }
     
     func newVpnSession(request: NewSession) async -> Result<Accepted, ApiError> {
-        return await self.client.request("v2/new-vpn-session", method: .post, body: encodeToData(request))
+        // retried when no answer came (a timeout, a dropped connection): the server answers a
+        // request id it already accepted with the same session, so asking again is safe
+        return await self.client.request("v2/new-vpn-session", method: .post, body: encodeToData(request),
+                                         options: RequestOptions(maxRetries: 1, retryDelay: 0.5))
             .mapError(mapClientError)
     }
     
