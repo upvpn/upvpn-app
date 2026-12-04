@@ -48,6 +48,18 @@ struct HomeCardLocation: View {
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .contextMenu {
+            if !locationViewModel.dedicatedServers.isEmpty {
+                Section(DedicatedServerView.sectionTitle) {
+                    ForEach(locationViewModel.dedicatedServers) { server in
+                        Button {
+                            locationViewModel.setSelected(location: server.asLocation())
+                        } label: {
+                            Text("\(server.name) (\(server.asLocation().displayText()))")
+                        }
+                        .disabled(!isDisconnected || !server.isConnectable)
+                    }
+                }
+            }
             ForEach(Location.countries(from: locationViewModel.locations)) { country in
                 Section(country.name) {
                     ForEach(country.locations) { location in

@@ -9,6 +9,7 @@ import SwiftUI
 
 struct HomeCard: View {
     @EnvironmentObject private var tunnelViewModel: TunnelViewModel
+    @EnvironmentObject private var locationViewModel: LocationViewModel
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -41,6 +42,23 @@ struct HomeCard: View {
                                     .fill(.ultraThinMaterial)
                                     .stroke(.white)
                             )
+                    }
+
+                    // a dedicated server has no pin on the map to show the selection
+                    if let selected = locationViewModel.selected, selected.isDedicated {
+                        HStack(spacing: 15) {
+                            FlagImage(countryCode: selected.countryCode)
+                            Text(selected.displayText())
+                                .font(.headline)
+                            DedicatedServerLabel(name: selected.dedicatedName)
+                        }
+                        .padding(.vertical, 2)
+                        .padding(.horizontal, 10)
+                        .background(
+                            Capsule()
+                                .fill(.ultraThinMaterial)
+                                .stroke(.white)
+                        )
                     }
                 }
                 .padding()

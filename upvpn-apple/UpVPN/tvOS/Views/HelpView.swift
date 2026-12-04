@@ -34,6 +34,16 @@ struct HelpView: View {
                         Text("Premium location, costs higher")
                     }
 
+                    Text("**Dedicated Servers**").padding(.top)
+                    Divider()
+                    Text(
+                        """
+                        A server only you use, with a static IP address. Connect to it with the UpVPN apps or the official WireGuard apps.
+
+                        If its monthly data runs out, add a data pack. Added data carries over until it is used or the subscription ends.
+                        """
+                    )
+
                     Text("**Questions about product or pricing?**").padding(.top)
                     Divider()
                     Text(

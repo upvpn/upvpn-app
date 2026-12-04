@@ -44,6 +44,21 @@ struct LocationsMapView: View {
 
     var body: some View {
         Map(position: $mapCameraPosition, selection: locationViewModel.selectionBinding) {
+            // a dedicated server is not among the locations: it is on the map while selected
+            if let server = locationViewModel.selected, server.isDedicated,
+               let coordinate = server.coordinate {
+                Annotation("", coordinate: coordinate) {
+                    LocationView(location: server)
+                    #if os(tvOS)
+                        .background(.ultraThinMaterial)
+                    #else
+                        .background(Color.uSecondarySystemGroupedBackground)
+                    #endif
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .environmentObject(locationViewModel)
+                }
+                .tag(server)
+            }
             ForEach(locationViewModel.locations) { location in
                 if location == locationViewModel.selected {
                     if let coordinate = location.coordinate {

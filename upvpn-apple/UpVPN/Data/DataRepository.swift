@@ -140,6 +140,34 @@ class DataRepository {
         return stream
     }
 
+    func getDedicatedServers() async -> Result<[DedicatedServer], DataRepoError> {
+        await self.vpnApiService.getDedicatedServers()
+            .mapError { e in
+                DataRepoError(message: e.message)
+            }
+    }
+
+    func getDedicatedCatalog() async -> Result<[DedicatedOffering], DataRepoError> {
+        await self.vpnApiService.getDedicatedCatalog()
+            .mapError { e in
+                DataRepoError(message: e.message)
+            }
+    }
+
+    func getDedicatedServerDetail(code: String) async -> Result<DedicatedServerDetail, DataRepoError> {
+        await self.vpnApiService.getDedicatedServerDetail(code: code)
+            .mapError { e in
+                DataRepoError(message: e.message)
+            }
+    }
+
+    func createDedicatedStoreOrder(request: DedicatedStoreOrderRequest) async -> Result<DedicatedStoreOrder, DataRepoError> {
+        await self.vpnApiService.createDedicatedStoreOrder(request: request)
+            .mapError { e in
+                DataRepoError(message: e.message)
+            }
+    }
+
     func addRecent(location: Location) async {
         await self.locationStore.saveRecent(code: location.code)
     }

@@ -14,6 +14,12 @@ struct MainViewContentOld: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
+            HomeView(onStatsTap: { showInspector.toggle() })
+                .modifier(InspectorModifier(showInspector: $showInspector))
+                .tabItem {
+                    Label("Home", systemImage: "house")
+                }.tag(2)
+
             NavigationView {
                 LocationsView()
                     .navigationTitle("Locations")
@@ -25,11 +31,15 @@ struct MainViewContentOld: View {
                 Label("Locations", systemImage: "location")
             }.tag(1)
 
-            HomeView(onStatsTap: { showInspector.toggle() })
-                .modifier(InspectorModifier(showInspector: $showInspector))
-                .tabItem {
-                    Label("Home", systemImage: "house")
-                }.tag(2)
+            NavigationView {
+                DedicatedServersView()
+                    .navigationTitle(DedicatedServersView.title)
+            }
+            // for iOS 15, as the tabs below
+            .navigationViewStyle(.stack)
+            .tabItem {
+                Label(DedicatedServersView.tabTitle, systemImage: DedicatedServersView.systemImage)
+            }.tag(0)
 
             NavigationView {
                 SettingsView()
@@ -58,6 +68,12 @@ struct MainViewContentNew: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
+            ResponsiveHomeView(onStatsTap: { showInspector.toggle() })
+                .modifier(InspectorModifier(showInspector: $showInspector))
+                .tabItem {
+                    Label("Home", systemImage: "house")
+                }.tag(2)
+
             NavigationStack {
                 if #available(iOS 17, *),
                     UIDevice.current.userInterfaceIdiom == .pad
@@ -91,11 +107,13 @@ struct MainViewContentNew: View {
                 Label("Locations", systemImage: "location")
             }.tag(1)
 
-            ResponsiveHomeView(onStatsTap: { showInspector.toggle() })
-                .modifier(InspectorModifier(showInspector: $showInspector))
-                .tabItem {
-                    Label("Home", systemImage: "house")
-                }.tag(2)
+            NavigationStack {
+                DedicatedServersView()
+                    .navigationTitle(DedicatedServersView.title)
+            }
+            .tabItem {
+                Label(DedicatedServersView.tabTitle, systemImage: DedicatedServersView.systemImage)
+            }.tag(0)
 
             NavigationStack {
                 SettingsView()
@@ -121,6 +139,12 @@ struct MainViewContent18: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
+
+            Tab("Home", systemImage: "house", value: 2) {
+                ResponsiveHomeView(onStatsTap: { showInspector.toggle() })
+                    .modifier(InspectorModifier(showInspector: $showInspector))
+                    .modifier(TabContentSizeClass())
+            }
 
             Tab("Locations", systemImage: "location", value: 1) {
                 NavigationStack {
@@ -153,10 +177,12 @@ struct MainViewContent18: View {
                 .modifier(TabContentSizeClass())
             }
 
-            Tab("Home", systemImage: "house", value: 2) {
-                ResponsiveHomeView(onStatsTap: { showInspector.toggle() })
-                    .modifier(InspectorModifier(showInspector: $showInspector))
-                    .modifier(TabContentSizeClass())
+            Tab(DedicatedServersView.tabTitle, systemImage: DedicatedServersView.systemImage, value: 0) {
+                NavigationStack {
+                    DedicatedServersView()
+                        .navigationTitle(DedicatedServersView.title)
+                }
+                .modifier(TabContentSizeClass())
             }
 
             Tab(
