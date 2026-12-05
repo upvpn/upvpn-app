@@ -34,7 +34,7 @@ data class CatalogOffering(
     val subscribed: Boolean = false,
 )
 
-/** Data to add to a server until its period ends, sold in a store as [productId]. */
+/** Data to add to a server, kept until it is used or the subscription ends, sold in a store as [productId]. */
 @Serializable
 data class DedicatedDataPack(
     val id: Long,

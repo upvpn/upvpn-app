@@ -53,7 +53,7 @@ fun DataPackBottomSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "Add Data", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "For ${sheet.server.displayName()}, until its current period ends.",
+                        text = "For ${sheet.server.displayName()}. Added data carries over until it is used or the subscription ends.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
