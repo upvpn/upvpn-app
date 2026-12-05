@@ -38,9 +38,20 @@ actor TunnelManager {
 
     private init() {
         Task {
-            try await reload()
-            await setupNotificationObservers()
+            await initialLoad()
         }
+    }
+
+    private func initialLoad() async {
+        do {
+            try await reload()
+        } catch {
+            print("cannot load vpn configuration: \(error)")
+            // without a configuration the status is disconnected, instead of loading forever
+            self.manager = nil
+        }
+        // observe regardless of the load: a configuration may be created later by start
+        setupNotificationObservers()
     }
 
     /// Platform native status
@@ -230,7 +241,7 @@ actor TunnelManager {
     }
 
     private func setupNotificationObservers() {
-        self.notificationObserverTask = Task {
+        self.notificationObserverTask = Task { [weak self] in
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { [weak self] in
                     for await _ in NotificationCenter.default.notifications(named: .NEVPNConfigurationChange) {
@@ -303,13 +314,26 @@ actor TunnelManager {
     func start(to location: Location) async throws {
         self.clearLastError()
         
-        if self.manager == nil {
-            try await self.create()
-        }
+        do {
+            if self.manager == nil {
+                try await self.create()
+            }
 
-        // if another vpn app has its configuration enabled then ours is disabled
-        // so when user request to connect try to enable our configuration
-        try await self.enable()
+            // if another vpn app has its configuration enabled then ours is disabled
+            // so when user request to connect try to enable our configuration
+            try await self.enable()
+        } catch let error {
+            print("cannot prepare vpn configuration: \(error)")
+            // "Don't Allow" on the system prompt for the vpn configuration comes as
+            // configurationReadWriteFailed: nothing to tell, the tunnel stays disconnected
+            let nsError = error as NSError
+            let isPermissionDenied = nsError.domain == NEVPNErrorDomain
+                && nsError.code == NEVPNError.Code.configurationReadWriteFailed.rawValue
+            if !isPermissionDenied {
+                self.lastError = error.localizedDescription
+            }
+            throw error
+        }
 
         self.tunnelStatus = TunnelStatus.requesting(location)
         do {

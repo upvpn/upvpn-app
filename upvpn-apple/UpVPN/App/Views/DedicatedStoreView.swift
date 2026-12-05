@@ -45,7 +45,7 @@ struct DedicatedPurchaseNote: Equatable {
 @MainActor
 enum DedicatedPurchase {
 
-    static let alreadySubscribedText =
+    nonisolated static let alreadySubscribedText =
         "Your Apple Account is already subscribed to this server. Manage it in your App Store subscriptions."
 
     /// The ids of the subscriptions the Apple Account of the device has now, whichever UpVPN

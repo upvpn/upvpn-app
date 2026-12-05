@@ -73,7 +73,7 @@ class WGAdapterAsync {
     }
 }
 
-extension WireGuardAdapterError: CustomStringConvertible {
+extension WireGuardKit.WireGuardAdapterError: Swift.CustomStringConvertible {
     public var description: String {
         return switch self {
         case .cannotLocateTunnelFileDescriptor:
