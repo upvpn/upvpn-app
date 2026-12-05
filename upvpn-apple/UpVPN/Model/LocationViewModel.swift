@@ -40,7 +40,8 @@ class LocationViewModel: ObservableObject {
             Binding(
                 get: { self.selected },
                 set: { newValue in
-                    if newValue != self.selected {
+                    Task { @MainActor in
+                        guard newValue != self.selected else { return }
                         if self.isDisconnected() {
                             if let location = newValue, self.canSelect(location) {
                                 self.selected = location
