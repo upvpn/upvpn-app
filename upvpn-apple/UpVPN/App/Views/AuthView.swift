@@ -133,6 +133,8 @@ struct SsoSectionView: View {
                     }
                 }
                 .signInWithAppleButtonStyle(appleButtonStyle)
+                // the button keeps the style it was created with, recreate it when appearance changes
+                .id(colorScheme)
                 .frame(height: ssoButtonHeight)
                 .background(GeometryReader { geo in
                     Color.clear.onAppear {
