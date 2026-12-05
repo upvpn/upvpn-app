@@ -16,6 +16,7 @@ private val interfaceKeys = mapOf(
 
 private val peerKeys =
     mapOf(
+        "preshared_key" to "Preshared key",
         "allowed_ip" to "Allowed IPs",
         "endpoint" to "Endpoint",
         "persistent_keepalive_interval" to "Persistent keepalive",
@@ -52,9 +53,13 @@ fun wgConfigKVFromString(config: String): WgConfigKV {
     val allPairs = config.trimIndent()
         .lines()
         .filter { it.isNotBlank() }
-        .map { line ->
+        .mapNotNull { line ->
             line.split("=", limit = 2).let { (key, value) ->
                 when (key) {
+                    "preshared_key" -> {
+                        if (value.any { it != '0' }) key to "enabled" else null
+                    }
+
                     "rx_bytes", "tx_bytes" -> {
                         key to (value.toULongOrNull()?.let { prettyBytes((it)) } ?: "")
                     }
