@@ -155,8 +155,8 @@ class AuthViewModel: ObservableObject {
         }
     }
 
-    func onSubmit(_ userHasConsented: Bool) {
-        if userHasConsented && !self.userCredentials.email.isEmpty && !self.userCredentials.password.isEmpty {
+    func onSubmit() {
+        if !self.userCredentials.email.isEmpty && !self.userCredentials.password.isEmpty {
             switch authAction {
             case .signUp:
                 if !self.signUpEmailCode.isEmpty {

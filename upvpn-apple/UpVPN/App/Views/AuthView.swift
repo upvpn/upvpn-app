@@ -57,7 +57,40 @@ struct ContinueWithGoogleButton: View {
 }
 #endif
 
+struct ContinueWithEmailButton: View {
+    var action: () -> Void
+    var height: CGFloat = 44
+
+    private var fontSize: CGFloat {
+        #if os(macOS)
+        return 12
+        #else
+        return 16
+        #endif
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "envelope.fill")
+                    .font(.system(size: fontSize - 2))
+                Text("Continue with Email")
+                    .font(.system(size: fontSize, weight: .medium))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background(Color.primary.opacity(0.1))
+            .foregroundColor(.primary)
+            .cornerRadius(6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct SsoSectionView: View {
+    var onContinueWithEmail: () -> Void
+
     @EnvironmentObject private var authViewModel: AuthViewModel
     @Environment(\.colorScheme) private var colorScheme
 
@@ -117,133 +150,174 @@ struct SsoSectionView: View {
                     .frame(maxWidth: appleButtonWidth)
                 }
                 #endif
+                ContinueWithEmailButton(action: onContinueWithEmail, height: ssoButtonHeight)
+                    .frame(maxWidth: appleButtonWidth)
             }
         }
         .disabled(authViewModel.signInState == .signingIn || authViewModel.isSigningUp || authViewModel.isSsoSigningIn)
     }
 }
 
-struct AuthView: View {
+/// "See how your data is managed" and the terms, shown under every sign in option.
+struct AuthLegalFooter: View {
+    @State private var dataForUserConsentIsPresented = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Button {
+                dataForUserConsentIsPresented = true
+            } label: {
+                Text("See how your data is managed")
+                    .foregroundColor(.accentColor)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Text("""
+By using UpVPN.app you agree to our [Terms](https://upvpn.app/terms-of-service) and [Privacy Policy](https://upvpn.app/privacy-policy)
+""")
+        }
+        .font(.caption)
+        .multilineTextAlignment(.center)
+        .sheet(isPresented: $dataForUserConsentIsPresented) {
+            if #available(iOS 16, macOS 13, *) {
+               UserDataConsent()
+                    .presentationDragIndicator(.visible)
+                    .presentationDetents([.medium, .large])
+
+            } else {
+                UserDataConsent()
+                    #if os(macOS)
+                    .toolbar {
+                        // on macOS 12 ESC doesnt close it, hence provide a button
+                        if #unavailable(macOS 13) {
+                            Button {
+                                dataForUserConsentIsPresented.toggle()
+                            } label : {
+                                Text("Close")
+                            }
+                        }
+                    }
+                    #endif
+            }
+        }
+    }
+}
+
+/// Sign up / sign in with email and password, presented as a sheet from `AuthView`.
+struct EmailAuthView: View {
     @EnvironmentObject private var authViewModel: AuthViewModel
+    @Environment(\.dismiss) private var dismiss
 
     @State private var isSignInErrorPresented = false
     @State private var isSignUpErrorPresented = false
-    @State private var isSsoErrorPresented = false
-
-    @AppStorage("userConsent") private var userConsent: Bool = true
-
-    @State private var dataForUserConsentIsPresented = false
 
     private var buttonDisabled: Bool {
-        return !userConsent
-              || authViewModel.signInState == .signingIn
+        return authViewModel.signInState == .signingIn
               || authViewModel.isSigningUp
               || (authViewModel.authAction == .signUp
                   && UInt32(authViewModel.signUpEmailCode) ?? 0 <= UInt32(99999))
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
+    private var form: some View {
+        VStack(spacing: 20) {
+            Picker("", selection: $authViewModel.authAction) {
+                Text("Sign Up")
+                    .tag(AuthAction.signUp)
 
-                VStack(spacing: 5) {
-                    WelcomeView(showSpinnner: false)
-                    Text("UpVPN")
-                        .font(.largeTitle.bold())
+                Text("Sign In")
+                    .tag(AuthAction.signIn)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
 
-                    Text("A Modern Serverless VPN")
-                        .font(.headline.weight(.thin))
-                }
-
-                SsoSectionView()
-
-                HStack {
-                    VStack { Divider() }
-                    Text("OR")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    VStack { Divider() }
-                }
-
-                Picker("", selection: $authViewModel.authAction) {
-                    Text("Sign Up")
-                        .tag(AuthAction.signUp)
-
-                    Text("Sign In")
-                        .tag(AuthAction.signIn)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
-                VStack(spacing: 20) {
-                    TextField("Email", text: $authViewModel.userCredentials.email)
-                        .padding(12)
-                        .textFieldStyle(PlainTextFieldStyle())
-                        .background(RoundedRectangle(cornerRadius: 9)
-                            .strokeBorder(Color.gray, lineWidth: 1)
-                        )
+            TextField("Email", text: $authViewModel.userCredentials.email)
+                .padding(12)
+                .textFieldStyle(PlainTextFieldStyle())
+                .background(RoundedRectangle(cornerRadius: 9)
+                    .strokeBorder(Color.gray, lineWidth: 1)
+                )
 #if os(iOS)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
 #endif
 
-                    PasswordField(password: $authViewModel.userCredentials.password)
+            PasswordField(password: $authViewModel.userCredentials.password)
 
-                    if case .signUp = authViewModel.authAction {
-                        EmailCodeView()
-                    }
-
-                    Toggle(isOn: $userConsent) {
-                        Text("Agree to associate device data to your account")
-                            .font(.caption)
-                            .foregroundStyle(.blue)
-                            .onTapGesture {
-                                dataForUserConsentIsPresented.toggle()
-                            }
-                    }
-                    .padding(.horizontal)
-
-
-                    Button {
-                        authViewModel.onSubmit(userConsent)
-                    } label: {
-                        if authViewModel.signInState == .signingIn || authViewModel.isSigningUp {
-                            if #available(macOS 13, iOS 15, *) {
-                                ProgressView()
-                                    .modifier(ScaleEffectModifier())
-                                    .padding(.vertical, 5)
-                                    .frame(maxWidth: .infinity)
-                            } else {
-                                // on macOS 12 progress view spinner goes out of button boundary
-                                Text(authViewModel.isSigningUp ? "Signing Up": "Signing In")
-                                    .padding(.vertical, 5)
-                                    .frame(maxWidth: .infinity)
-                            }
-                        } else {
-                            Text(authViewModel.authAction == .signIn ? "Sign In": "Create Account")
-                                .padding(.vertical, 5)
-                                .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(buttonDisabled)
-
-                }
-                .disabled(authViewModel.signInState == .signingIn || authViewModel.isSigningUp || authViewModel.isSsoSigningIn)
-
-                HStack {
-                    Text("""
-By using UpVPN.app you agree to our [Terms](https://upvpn.app/terms-of-service) and [Privacy Policy](https://upvpn.app/privacy-policy)
-""")
-                }
-                .font(.caption)
-                .multilineTextAlignment(.leading)
-
+            if case .signUp = authViewModel.authAction {
+                EmailCodeView()
             }
-            .padding()
+
+            Button {
+                authViewModel.onSubmit()
+            } label: {
+                if authViewModel.signInState == .signingIn || authViewModel.isSigningUp {
+                    if #available(macOS 13, iOS 15, *) {
+                        ProgressView()
+                            .modifier(ScaleEffectModifier())
+                            .padding(.vertical, 5)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        // on macOS 12 progress view spinner goes out of button boundary
+                        Text(authViewModel.isSigningUp ? "Signing Up": "Signing In")
+                            .padding(.vertical, 5)
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    Text(authViewModel.authAction == .signIn ? "Sign In": "Create Account")
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+            .disabled(buttonDisabled)
         }
-        .frame(minWidth: 400, maxWidth: .infinity)
+        .disabled(authViewModel.signInState == .signingIn || authViewModel.isSigningUp)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        #if os(iOS)
+        NavigationView {
+            ScrollView {
+                VStack(spacing: 24) {
+                    form
+                    AuthLegalFooter()
+                }
+                .frame(maxWidth: 400)
+                .padding()
+                .frame(maxWidth: .infinity)
+            }
+            .navigationTitle("Continue with Email")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+        #else
+        VStack(spacing: 20) {
+            Text("Continue with Email")
+                .font(.headline)
+            form
+            AuthLegalFooter()
+            Button("Cancel", role: .cancel) {
+                dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
+        }
+        .padding(24)
+        .frame(width: 380)
+        #endif
+    }
+
+    var body: some View {
+        content
         .onReceive(authViewModel.$userCredentials) { _ in
             authViewModel.clearSignInError()
             authViewModel.clearSignUpError()
@@ -262,15 +336,8 @@ By using UpVPN.app you agree to our [Terms](https://upvpn.app/terms-of-service) 
                 }
             }
         }
-        .onReceive(authViewModel.$ssoErrorMessage) { error in
-            if let error = error {
-                if !error.isEmpty {
-                    isSsoErrorPresented = true
-                }
-            }
-        }
         .onSubmit {
-            authViewModel.onSubmit(userConsent)
+            authViewModel.onSubmit()
         }
         .alert(
             "Sign In",
@@ -297,6 +364,54 @@ By using UpVPN.app you agree to our [Terms](https://upvpn.app/terms-of-service) 
         } message: { error in
             Text(error)
         }
+    }
+}
+
+struct AuthView: View {
+    @EnvironmentObject private var authViewModel: AuthViewModel
+
+    @State private var isSsoErrorPresented = false
+    @State private var isEmailAuthPresented = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 24) {
+                    Spacer(minLength: 0)
+
+                    VStack(spacing: 5) {
+                        WelcomeView(showSpinnner: false)
+                            // room for the glow around the logo
+                            .padding(.vertical, 20)
+                        Text("UpVPN")
+                            .font(.largeTitle.bold())
+
+                        Text("A Modern Serverless VPN")
+                            .font(.headline.weight(.thin))
+                    }
+
+                    SsoSectionView(onContinueWithEmail: {
+                        isEmailAuthPresented = true
+                    })
+
+                    Spacer(minLength: 0)
+
+                    AuthLegalFooter()
+                }
+                .frame(maxWidth: 400)
+                .padding()
+                // sign in options centered, terms at the bottom; scrolls when it doesn't fit
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+        }
+        .frame(minWidth: 400, maxWidth: .infinity)
+        .onReceive(authViewModel.$ssoErrorMessage) { error in
+            if let error = error {
+                if !error.isEmpty {
+                    isSsoErrorPresented = true
+                }
+            }
+        }
         .alert("Sign In",
                isPresented: $isSsoErrorPresented,
                presenting: authViewModel.ssoErrorMessage
@@ -309,27 +424,9 @@ By using UpVPN.app you agree to our [Terms](https://upvpn.app/terms-of-service) 
         } message: { error in
             Text(error)
         }
-        .sheet(isPresented: $dataForUserConsentIsPresented) {
-            if #available(iOS 16, macOS 13, *) {
-               UserDataConsent()
-                    .presentationDragIndicator(.visible)
-                    .presentationDetents([.medium, .large])
-
-            } else {
-                UserDataConsent()
-                    #if os(macOS)
-                    .toolbar {
-                        // on macOS 12 ESC doesnt close it, hence provide a button
-                        if #unavailable(macOS 13) {
-                            Button {
-                                dataForUserConsentIsPresented.toggle()
-                            } label : {
-                                Text("Close")
-                            }
-                        }
-                    }
-                    #endif
-            }
+        .sheet(isPresented: $isEmailAuthPresented) {
+            EmailAuthView()
+                .environmentObject(authViewModel)
         }
     }
 }
