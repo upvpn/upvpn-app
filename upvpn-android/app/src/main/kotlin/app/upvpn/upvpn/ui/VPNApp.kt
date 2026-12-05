@@ -127,7 +127,7 @@ fun VPNApp(
 
     val onLocationSelected: (location: Location) -> Unit = {
         if (homeUiState.value.vpnUiState.isVpnSessionActivityInProgress()) {
-            showSnackBar("To change location, end current VPN session")
+            showSnackBar("A VPN session is active. End it to select a location.")
         } else {
             locationVM.onLocationSelected(it)
         }
