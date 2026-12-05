@@ -212,9 +212,13 @@ struct EmailAuthView: View {
     @State private var isSignInErrorPresented = false
     @State private var isSignUpErrorPresented = false
 
+    // a request is in flight; the sheet stays up until it ends, as its errors are shown here
+    private var isBusy: Bool {
+        authViewModel.signInState == .signingIn || authViewModel.isSigningUp
+    }
+
     private var buttonDisabled: Bool {
-        return authViewModel.signInState == .signingIn
-              || authViewModel.isSigningUp
+        return isBusy
               || (authViewModel.authAction == .signUp
                   && UInt32(authViewModel.signUpEmailCode) ?? 0 <= UInt32(99999))
     }
@@ -296,6 +300,7 @@ struct EmailAuthView: View {
                     Button("Cancel") {
                         dismiss()
                     }
+                    .disabled(isBusy)
                 }
             }
         }
@@ -310,6 +315,7 @@ struct EmailAuthView: View {
                 dismiss()
             }
             .keyboardShortcut(.cancelAction)
+            .disabled(isBusy)
         }
         .padding(24)
         .frame(width: 380)
@@ -318,6 +324,7 @@ struct EmailAuthView: View {
 
     var body: some View {
         content
+        .interactiveDismissDisabled(isBusy)
         .onReceive(authViewModel.$userCredentials) { _ in
             authViewModel.clearSignInError()
             authViewModel.clearSignUpError()
