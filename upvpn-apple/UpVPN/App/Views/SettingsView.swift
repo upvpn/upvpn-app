@@ -16,9 +16,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Profile") {
-                AccountView()
-
+            Section {
                 if let onPlan = onPlan {
                     // drawn like the NavigationLink rows around it
                     Button(action: onPlan) {
@@ -43,6 +41,11 @@ struct SettingsView: View {
                 }
 
                 SignOutView()
+            } header: {
+                // as a header it is drawn on the form's background, outside the rows' card
+                AccountView()
+                    .textCase(nil)
+                    .padding(.bottom, 12)
             }
             #if !os(tvOS)
             if #available(iOS 16, macOS 13, *) {
