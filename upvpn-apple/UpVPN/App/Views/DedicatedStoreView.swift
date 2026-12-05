@@ -467,7 +467,7 @@ struct DedicatedDataPacksView: View {
                 } header: {
                     Text(server.name)
                 } footer: {
-                    Text("Added to the data of this server. \(decimalBytes(server.data.usedBytes)) of \(decimalBytes(server.data.limitBytes)) used.")
+                    Text("Added data carries over until it is used or the subscription ends. \(decimalBytes(server.data.usedBytes)) of \(decimalBytes(server.data.limitBytes)) used.")
                 }
             } else {
                 Section {

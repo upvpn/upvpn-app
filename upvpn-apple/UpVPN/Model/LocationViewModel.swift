@@ -11,7 +11,7 @@ import SwiftUI
 @MainActor
 class LocationViewModel: ObservableObject {
 
-    private static var cannotChangeWhenInProgress = "Cannot change location, VPN session is in progress"
+    private static var cannotChangeWhenInProgress = "A VPN session is active. End it to select a location."
 
     @Published var locations: [Location] = []
     // When location estimate changes we need a way to identify that

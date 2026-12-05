@@ -198,6 +198,7 @@ struct DedicatedServersView: View {
                 }
         }
         .navigationViewStyle(.stack)
+        .halfHeightSheet()
         #else
         VStack(spacing: 0) {
             HStack {
@@ -584,3 +585,25 @@ func decimalBytes(_ bytes: Int64) -> String {
     }
     return String(format: "%.1f", tenths) + " " + units[unit]
 }
+
+#if os(iOS)
+private extension View {
+    /// A sheet that opens over half of the screen and can be pulled up to all of it.
+    @ViewBuilder
+    func halfHeightSheet() -> some View {
+        if #available(iOS 16.4, *) {
+            self
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                // opaque: at half height the system's glass lets the servers show through the rows
+                .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        } else if #available(iOS 16, *) {
+            self
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        } else {
+            self
+        }
+    }
+}
+#endif
