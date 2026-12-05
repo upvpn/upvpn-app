@@ -85,7 +85,7 @@ struct DedicatedServersView: View {
                 }
                 .padding(.bottom, 40)
 
-                Text("Hold the select button on a server to add data to it.")
+                Text("Hold the select button on a server to add data to it. Selecting a server that is out of data opens Add Data.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -345,14 +345,22 @@ struct DedicatedServerView: View {
     var body: some View {
         #if os(tvOS)
         Button {
-            withAnimation {
-                locationViewModel.setSelected(location: server.asLocation())
+            if server.isConnectable {
+                withAnimation {
+                    locationViewModel.setSelected(location: server.asLocation())
+                }
+            } else if server.isOutOfData && canAddData {
+                // out of data: what the server needs is what its button does
+                onAddData?()
             }
         } label: {
             card
                 .padding()
         }
-        .disabled(!server.isConnectable)
+        // A disabled button takes no focus on tvOS, and its long press menu could not be
+        // opened: a server data can be added to stays focusable when it cannot be connected
+        // to (out of data, all connections in use).
+        .disabled(!server.isConnectable && !canAddData)
         // the card is one button: what else can be done with the server is behind a long press
         .contextMenu {
             if canAddData {
