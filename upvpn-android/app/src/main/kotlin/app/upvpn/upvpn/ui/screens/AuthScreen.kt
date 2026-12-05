@@ -13,37 +13,45 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -236,69 +244,153 @@ fun SignInCard(
     onGoogleSignInButton: (Activity) -> Unit,
 ) {
 
+    // email form lives in a sheet behind "Continue with Email"; without Google sign-in
+    // email is the only option, so the form is shown directly
+    var showEmailSheet by rememberSaveable { mutableStateOf(false) }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .widthIn(max = 480.dp)
             .padding(20.dp)
     ) {
 
         if (authUIState.isGoogleSignInAvailable) {
-            // Google sign-in button, neutral theme colors so it blends with the form fields
             val context = LocalContext.current
-            OutlinedButton(
+            AuthOptionButton(
+                text = "Continue with Google",
                 onClick = { (context as? Activity)?.let { onGoogleSignInButton(it) } },
                 enabled = !authUIState.isGoogleSignInButtonSubmitting,
-                shape = RoundedCornerShape(5.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                loading = authUIState.isGoogleSignInButtonSubmitting,
             ) {
-                if (authUIState.isGoogleSignInButtonSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp)
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_google_logo),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Continue with Google",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(15.dp))
-
-            // "or" divider
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                HorizontalDivider()
-                Text(
-                    text = "OR",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 12.dp)
+                Image(
+                    painter = painterResource(id = R.drawable.ic_google_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(15.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AuthOptionButton(
+                text = "Continue with Email",
+                onClick = { showEmailSheet = true },
+                enabled = !authUIState.isGoogleSignInButtonSubmitting,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Email,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            EmailAuthForm(
+                authUIState = authUIState,
+                onEmailValueChange = onEmailValueChange,
+                onPasswordValueChange = onPasswordValueChange,
+                togglePasswordVisibility = togglePasswordVisibility,
+                onSubmit = onSubmit,
+                setAuthAction = setAuthAction,
+                onSignUpCodeChange = onSignUpCodeChange,
+                onRequestSignUpCode = onRequestSignUpCode,
+            )
         }
 
+        Spacer(modifier = Modifier.height(25.dp))
+
+        AuthFooter()
+
+    }
+
+    if (showEmailSheet) {
+        ModalBottomSheet(
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            onDismissRequest = { showEmailSheet = false },
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
+            ) {
+                Text(
+                    text = "Continue with Email",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                EmailAuthForm(
+                    authUIState = authUIState,
+                    onEmailValueChange = onEmailValueChange,
+                    onPasswordValueChange = onPasswordValueChange,
+                    togglePasswordVisibility = togglePasswordVisibility,
+                    onSubmit = onSubmit,
+                    setAuthAction = setAuthAction,
+                    onSignUpCodeChange = onSignUpCodeChange,
+                    onRequestSignUpCode = onRequestSignUpCode,
+                )
+
+                Spacer(modifier = Modifier.height(25.dp))
+
+                AuthFooter()
+            }
+        }
+    }
+}
+
+// one of the sign-in choices, neutral theme colors so all choices look alike
+@Composable
+private fun AuthOptionButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    loading: Boolean = false,
+    icon: @Composable () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(5.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            icon()
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EmailAuthForm(
+    authUIState: AuthUiState,
+    onEmailValueChange: (String) -> Unit,
+    onPasswordValueChange: (String) -> Unit,
+    togglePasswordVisibility: () -> Unit,
+    onSubmit: () -> Unit,
+    setAuthAction: (AuthAction) -> Unit,
+    onSignUpCodeChange: (String) -> Unit,
+    onRequestSignUpCode: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             SegmentedButton(
                 onClick = { setAuthAction(AuthAction.SignUp) },
@@ -423,11 +515,6 @@ fun SignInCard(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(25.dp))
-
-        AuthFooter()
-
     }
 }
 
