@@ -119,6 +119,10 @@ struct MainViewContent12: View {
     }
 }
 
+// sidebar and inspector share one fixed width, so that the detail stays centered in the
+// window when both are open
+private let sidePaneWidth: CGFloat = 325
+
 @available(macOS 26, *)
 struct MainViewContent26: View {
     @State private var showInspector: Bool = false
@@ -132,9 +136,9 @@ struct MainViewContent26: View {
             SidebarView(showTierFilter: columnVisibility != .detailOnly)
                 .frame(maxWidth: .infinity)
                 .navigationSplitViewColumnWidth(
-                    min: 310,
-                    ideal: 325,
-                    max: .infinity
+                    min: sidePaneWidth,
+                    ideal: sidePaneWidth,
+                    max: sidePaneWidth
                 )
         } detail: {
             HomeView(onStatsTap: { showInspector.toggle() })
@@ -151,7 +155,7 @@ struct MainViewContent26: View {
         .navigationSplitViewStyle(.balanced)
         .inspector(isPresented: $showInspector) {
             RuntimeConfigurationView()
-                .inspectorColumnWidth(min: 400, ideal: 400, max: 400)
+                .inspectorColumnWidth(min: sidePaneWidth, ideal: sidePaneWidth, max: sidePaneWidth)
 
         }
         .sheet(isPresented: $showAccountSheet) {
@@ -213,9 +217,9 @@ struct MainViewContent14: View {
                 SidebarView(showTierFilter: columnVisibility != .detailOnly)
                     .frame(maxWidth: .infinity)
                     .navigationSplitViewColumnWidth(
-                        min: 310,
-                        ideal: 325,
-                        max: .infinity
+                        min: sidePaneWidth,
+                        ideal: sidePaneWidth,
+                        max: sidePaneWidth
                     )
             } detail: {
                 HomeView(onStatsTap: { showInspector.toggle() })
@@ -232,8 +236,7 @@ struct MainViewContent14: View {
             // .inspector available only in macOS14+
             .inspector(isPresented: $showInspector) {
                 RuntimeConfigurationView()
-                    .frame(minWidth: 300)
-                    .inspectorColumnWidth(min: 400, ideal: 500, max: 600)
+                    .inspectorColumnWidth(min: sidePaneWidth, ideal: sidePaneWidth, max: sidePaneWidth)
             }
         }
     }
