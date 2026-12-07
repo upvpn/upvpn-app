@@ -70,6 +70,7 @@ pub fn toggle_window_visibility(app_handle: AppHandle) {
 
 fn get_vpn_status_title(vpn_status: &VpnStatus) -> String {
     match vpn_status {
+        VpnStatus::Requesting(location) => format!("Requesting, {}", location.city),
         VpnStatus::Accepted(location) => format!("Accepted, {}", location.city),
         VpnStatus::ServerCreated(location) => format!("Server Created, {}", location.city),
         VpnStatus::ServerRunning(location) => format!("Server Running, {}", location.city),
@@ -83,7 +84,8 @@ fn get_vpn_status_title(vpn_status: &VpnStatus) -> String {
 
 fn show_disconnect(vpn_status: &VpnStatus) -> bool {
     match vpn_status {
-        VpnStatus::Accepted(_)
+        VpnStatus::Requesting(_)
+        | VpnStatus::Accepted(_)
         | VpnStatus::ServerCreated(_)
         | VpnStatus::ServerRunning(_)
         | VpnStatus::ServerReady(_)

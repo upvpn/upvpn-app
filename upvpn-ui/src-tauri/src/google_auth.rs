@@ -7,7 +7,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
-use upvpn_server::rest::ServerRestApiNoAuth;
+use upvpn_server::ServerApiNoAuth;
 use upvpn_types::rest::ExchangeTokenRequest;
 use url::Url;
 
@@ -206,7 +206,7 @@ async fn exchange_code(
         code_verifier: code_verifier.to_string(),
     };
 
-    let response = ServerRestApiNoAuth::new()
+    let response = ServerApiNoAuth::new()
         .exchange_token(&request)
         .await
         .map_err(|e| GoogleAuthError::TokenExchangeError(e.to_string()))?;

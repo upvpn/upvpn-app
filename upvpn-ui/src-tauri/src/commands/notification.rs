@@ -13,7 +13,7 @@ pub async fn notifications() -> Result<Vec<Notification>, Error> {
         .await?
         .into_inner()
         .try_into()
-        .unwrap())
+        .unwrap_or_default())
 }
 
 #[tauri::command]
