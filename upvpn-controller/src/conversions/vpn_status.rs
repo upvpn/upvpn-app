@@ -3,6 +3,13 @@ use crate::{datetime_utc_to_timestamp, timestamp_to_datetime_utc};
 impl From<upvpn_types::vpn_session::VpnStatus> for crate::proto::VpnStatus {
     fn from(value: upvpn_types::vpn_session::VpnStatus) -> Self {
         match value {
+            upvpn_types::vpn_session::VpnStatus::Requesting(location) => crate::proto::VpnStatus {
+                vpn_status: Some(crate::proto::vpn_status::VpnStatus::Requesting(
+                    crate::proto::vpn_status::Requesting {
+                        location: Some(location.into()),
+                    },
+                )),
+            },
             upvpn_types::vpn_session::VpnStatus::Accepted(location) => crate::proto::VpnStatus {
                 vpn_status: Some(crate::proto::vpn_status::VpnStatus::Accepted(
                     crate::proto::vpn_status::Accepted {
@@ -74,6 +81,9 @@ impl From<crate::proto::VpnStatus> for upvpn_types::vpn_session::VpnStatus {
     fn from(value: crate::proto::VpnStatus) -> Self {
         let vpn_status = value.vpn_status.unwrap();
         match vpn_status {
+            crate::proto::vpn_status::VpnStatus::Requesting(requesting) => {
+                upvpn_types::vpn_session::VpnStatus::Requesting(requesting.location.unwrap().into())
+            }
             crate::proto::vpn_status::VpnStatus::Accepted(accepted) => {
                 upvpn_types::vpn_session::VpnStatus::Accepted(accepted.location.unwrap().into())
             }

@@ -101,6 +101,7 @@ impl RunCommand for Connect {
                                 ) => {
                                     let vpn_status: VpnStatus = vpn_status.into();
                                     progress = match vpn_status {
+                                        VpnStatus::Requesting(_) => 10,
                                         VpnStatus::Accepted(_) => 25,
                                         VpnStatus::Connected(_, _) => {
                                             done = true;

@@ -27,9 +27,6 @@ service ControllerService {
     rpc GetNotifications(google.protobuf.Empty) returns (Notifications);
     rpc AckNotification(google.protobuf.StringValue) returns (google.protobuf.Empty);
 
-    // Versions and Updates
-    rpc LatestAppVersion(google.protobuf.Empty) returns (google.protobuf.StringValue);
-
     // Events
     rpc WatchEvents(google.protobuf.Empty) returns (stream DaemonEvent);
 }
@@ -68,6 +65,11 @@ message Notification {
 }
 
 message VpnStatus {
+
+    // the server was asked for the session and has not answered yet
+    message Requesting {
+        Location location = 1;
+    };
 
     message Accepted {
         Location location = 1;
@@ -109,6 +111,7 @@ message VpnStatus {
         Connected connected = 6;
         Disconnecting disconnecting = 7;
         Disconnected disconnected = 8;
+        Requesting requesting = 9;
     }
 }
 
@@ -125,6 +128,22 @@ message Location {
     optional string state = 6;
     optional string state_code = 7;
     optional uint32 estimate = 8;
+    optional Price price = 9;
+    bool is_default = 10;
+}
+
+// numeric value is important for conversions to internal types
+enum LocationTier {
+    STANDARD = 0;
+    FREE = 1;
+    PREMIUM = 2;
+}
+
+// in cents
+message Price {
+    uint32 per_gb = 1;
+    uint32 per_hour = 2;
+    LocationTier tier = 3;
 }
 
 message DaemonEvent {

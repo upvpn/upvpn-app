@@ -9,6 +9,9 @@ impl From<crate::vpn_session::Model> for upvpn_types::location::Location {
             state: value.location_state,
             state_code: value.location_state_code,
             estimate: None,
+            // not stored: known again once the locations are listed
+            price: None,
+            is_default: false,
         }
     }
 }
@@ -24,6 +27,9 @@ impl From<crate::recent_locations::Model> for upvpn_types::location::Location {
             state: value.state,
             state_code: value.state_code,
             estimate: None,
+            // not stored: known again once the locations are listed
+            price: None,
+            is_default: false,
         }
     }
 }
