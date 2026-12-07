@@ -9,10 +9,26 @@ use upvpn_types::{
 };
 use uuid::Uuid;
 
+use upvpn_server::RestError;
+
 use crate::{
-    controller::{SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER, VPN_SESSION_SERVICE_UNAVAILABLE},
+    controller::{
+        SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER, UNAUTHENTICATED_PLEASE_SIGN_IN_AGAIN,
+        VPN_SESSION_SERVICE_UNAVAILABLE,
+    },
     vpn_session::handler::VpnSessionError,
 };
+
+/// What the user is told when the server did not start a session
+fn new_session_failure_message(error: RestError) -> String {
+    match error {
+        RestError::Http(_) => SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER.to_string(),
+        // the app signs the device out on this message
+        RestError::Api { status: 401, .. } => UNAUTHENTICATED_PLEASE_SIGN_IN_AGAIN.to_string(),
+        // the server's own words: insufficient balance, a server that is full, ...
+        RestError::Api { error, .. } => error.message,
+    }
+}
 
 pub struct DaemonState {
     vpn_status: VpnStatus,
@@ -37,7 +53,8 @@ impl DaemonState {
 
     pub fn update_state_on_disconnect(&mut self) -> VpnStatus {
         let new_status = match &self.vpn_status {
-            VpnStatus::Accepted(_)
+            VpnStatus::Requesting(_)
+            | VpnStatus::Accepted(_)
             | VpnStatus::ServerCreated(_)
             | VpnStatus::ServerRunning(_)
             | VpnStatus::Disconnected => VpnStatus::Disconnected,
@@ -54,7 +71,8 @@ impl DaemonState {
 
     pub fn vpn_session_in_progress(&self) -> Option<Location> {
         match &self.vpn_status {
-            VpnStatus::Accepted(location)
+            VpnStatus::Requesting(location)
+            | VpnStatus::Accepted(location)
             | VpnStatus::ServerCreated(location)
             | VpnStatus::ServerRunning(location)
             | VpnStatus::ServerReady(location)
@@ -76,8 +94,7 @@ impl DaemonState {
         // user facing message of notification
         let message = match error {
             VpnSessionError::VpnSessionServiceDown => VPN_SESSION_SERVICE_UNAVAILABLE.to_string(),
-            VpnSessionError::Connection(_) => SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER.to_string(),
-            VpnSessionError::Server(status) => status.message().to_string(),
+            VpnSessionError::Api(err) => new_session_failure_message(err),
         };
 
         let notification = Notification {
@@ -91,10 +108,6 @@ impl DaemonState {
             .insert(request_id.to_string(), notification.clone());
 
         notification
-    }
-
-    pub fn accepted(&mut self, location: Location) {
-        self.vpn_status = VpnStatus::Accepted(location)
     }
 
     pub fn add_notification(&mut self, notification: Notification) {

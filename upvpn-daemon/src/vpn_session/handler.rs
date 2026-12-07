@@ -1,12 +1,10 @@
 use std::{collections::HashMap, time::Duration};
 
 use tokio::sync::{mpsc, oneshot};
-use upvpn_server::{auth::TokenProvider, ServerApi};
+use upvpn_server::{RestError, ServerApi, TokenProvider};
 use upvpn_types::{
     location::Location,
-    upvpn_server::{
-        Accepted, ClientConnected, EndSession, Ended, NewSession, VpnSessionStatusRequest,
-    },
+    upvpn_server::{Accepted, EndSession, Ended, NewSession, VpnSessionStatusRequest},
 };
 use uuid::Uuid;
 
@@ -17,7 +15,6 @@ use super::watcher::WatcherFactory;
 pub enum VpnSessionCommand {
     NewSession(ResponseTx<Accepted, VpnSessionError>, NewSession),
     EndSession(ResponseTx<Ended, VpnSessionError>, EndSession),
-    ClientConnected(ResponseTx<(), VpnSessionError>, ClientConnected),
     ListLocations(ResponseTx<Vec<Location>, VpnSessionError>),
     Shutdown(AckTx),
 }
@@ -26,10 +23,8 @@ pub enum VpnSessionCommand {
 pub enum VpnSessionError {
     #[error("vpn session service is unavailable")]
     VpnSessionServiceDown,
-    #[error("error connecting to server: {0}")]
-    Connection(#[from] tonic::transport::Error),
-    #[error("server error: {0}")]
-    Server(#[from] tonic::Status),
+    #[error("server api: {0}")]
+    Api(#[from] RestError),
 }
 
 impl VpnSessionError {
@@ -38,14 +33,8 @@ impl VpnSessionError {
     /// is the server's answer.
     pub fn is_unanswered(&self) -> bool {
         match self {
-            VpnSessionError::VpnSessionServiceDown | VpnSessionError::Connection(_) => true,
-            VpnSessionError::Server(status) => matches!(
-                status.code(),
-                tonic::Code::Unavailable
-                    | tonic::Code::DeadlineExceeded
-                    | tonic::Code::Cancelled
-                    | tonic::Code::Unknown
-            ),
+            VpnSessionError::VpnSessionServiceDown => true,
+            VpnSessionError::Api(err) => err.is_unanswered(),
         }
     }
 }
@@ -91,14 +80,6 @@ impl VpnSessionHandler {
         end_session: upvpn_types::upvpn_server::EndSession,
     ) -> Result<Ended, VpnSessionError> {
         self.send_command(|tx| VpnSessionCommand::EndSession(tx, end_session))
-            .await
-    }
-
-    pub async fn client_connected(
-        &self,
-        client_connected: ClientConnected,
-    ) -> Result<(), VpnSessionError> {
-        self.send_command(|tx| VpnSessionCommand::ClientConnected(tx, client_connected))
             .await
     }
 
@@ -175,9 +156,6 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
             VpnSessionCommand::EndSession(tx, end_session) => {
                 self.on_end_session(tx, end_session).await
             }
-            VpnSessionCommand::ClientConnected(tx, client_connected) => {
-                self.on_client_connected(tx, client_connected).await
-            }
             VpnSessionCommand::Shutdown(ack_tx) => self.shutdown_tx = Some(ack_tx),
             VpnSessionCommand::ListLocations(tx) => self.on_list_locations(tx).await,
         }
@@ -207,8 +185,9 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
         token_provider: impl TokenProvider + 'static,
         new_session: NewSession,
     ) -> Result<Accepted, VpnSessionError> {
-        let mut upvpn_service = ServerApi::new(token_provider).await?;
-        Ok(upvpn_service.new_session(new_session).await?)
+        Ok(ServerApi::new(token_provider)
+            .new_session(&new_session)
+            .await?)
     }
 
     async fn on_new_session(
@@ -229,7 +208,7 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
             self.start_watcher(vpn_session_status_request).await;
         }
 
-        Self::oneshot_send(tx, accepted, "on_list_locations");
+        Self::oneshot_send(tx, accepted, "on_new_session");
     }
 
     async fn on_end_session_inner(
@@ -240,22 +219,24 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
             .with_max_elapsed_time(Some(Duration::from_secs(15)))
             .build();
 
-        backoff::future::retry(bf, || async {
-            let mut upvpn_service = ServerApi::new(token_provider.clone())
-                .await
-                .map_err(VpnSessionError::Connection)
-                .map_err(|e| backoff::Error::Transient {
-                    err: e,
-                    retry_after: None,
-                })?;
+        let api = ServerApi::new(token_provider);
 
-            let ended = upvpn_service
-                .end_session(end_session.clone())
+        backoff::future::retry(bf, || async {
+            let ended = api
+                .end_session(&end_session)
                 .await
-                .map_err(VpnSessionError::Server)
-                .map_err(|e| backoff::Error::Transient {
-                    err: e,
-                    retry_after: None,
+                .map_err(VpnSessionError::Api)
+                .map_err(|err| {
+                    // asked again only when no answer came: any other error is the
+                    // server's answer and asking again does not change it
+                    if err.is_unanswered() {
+                        backoff::Error::Transient {
+                            err,
+                            retry_after: None,
+                        }
+                    } else {
+                        backoff::Error::Permanent(err)
+                    }
                 })?;
 
             Ok(ended)
@@ -306,38 +287,10 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
         });
     }
 
-    async fn on_client_connected_inner(
-        token_provider: impl TokenProvider + 'static,
-        client_connected: ClientConnected,
-    ) -> Result<(), VpnSessionError> {
-        let mut upvpn_service = ServerApi::new(token_provider).await?;
-        Ok(upvpn_service.client_connected(client_connected).await?)
-    }
-
-    async fn on_client_connected(
-        &mut self,
-        tx: ResponseTx<(), VpnSessionError>,
-        client_connected: ClientConnected,
-    ) {
-        // stop watcher if any
-        self.stop_watcher(&client_connected.request_id);
-
-        let token_provider = self.token_provider.clone();
-        tokio::spawn(async move {
-            Self::oneshot_send(
-                tx,
-                Self::on_client_connected_inner(token_provider, client_connected).await,
-                "on_client_connected",
-            )
-        });
-    }
-
     async fn on_list_locations_inner(
         token_provider: impl TokenProvider + 'static,
     ) -> Result<Vec<Location>, VpnSessionError> {
-        let mut upvpn_service = ServerApi::new(token_provider).await?;
-        let locations = upvpn_service.list_locations().await?;
-        Ok(locations)
+        Ok(ServerApi::new(token_provider).list_locations().await?)
     }
 
     async fn on_list_locations(&self, tx: ResponseTx<Vec<Location>, VpnSessionError>) {

@@ -1,7 +1,6 @@
 use tokio::sync::oneshot;
 use tokio::time::{interval, Duration};
-use upvpn_server::auth::TokenProvider;
-use upvpn_server::ServerApi;
+use upvpn_server::{ServerApi, TokenProvider};
 use upvpn_types::upvpn_server::{VpnSessionStatus, VpnSessionStatusRequest};
 
 use crate::daemon::{DaemonEvent, DaemonEventSender};
@@ -32,58 +31,45 @@ impl<P: TokenProvider + 'static> Watcher<P> {
         let token_provider = self.token_provider.clone();
         let vpn_session_status_request = self.vpn_session_status_request.clone();
 
-        let upvpn_service = ServerApi::new(token_provider).await;
-        match upvpn_service {
-            Ok(mut upvpn_service) => {
-                match upvpn_service
-                    .get_status(vpn_session_status_request.clone())
-                    .await
-                {
-                    Ok(vpn_session_status) => {
-                        let last_vpn_session_status = std::mem::replace(
-                            &mut self.last_watch,
-                            Some(vpn_session_status.clone()),
-                        );
+        match ServerApi::new(token_provider)
+            .get_status(&vpn_session_status_request)
+            .await
+        {
+            Ok(vpn_session_status) => {
+                let last_vpn_session_status =
+                    std::mem::replace(&mut self.last_watch, Some(vpn_session_status.clone()));
 
-                        if let Some(last_vpn_session_status) = last_vpn_session_status {
-                            if last_vpn_session_status == vpn_session_status {
-                                return false;
-                            }
-                        }
-
-                        if let Err(e) = self
-                            .daemon_tx
-                            .send(DaemonEvent::VpnSessionStatus(vpn_session_status.clone()))
-                        {
-                            tracing::error!("Failed to notify daemon from watcher; ending watch for {vpn_session_status_request}: {e}");
-                            return true;
-                        }
-
-                        match vpn_session_status {
-                            upvpn_types::upvpn_server::VpnSessionStatus::Failed(_)
-                            | upvpn_types::upvpn_server::VpnSessionStatus::ServerReady(_)
-                            | upvpn_types::upvpn_server::VpnSessionStatus::ClientConnected(_)
-                            | upvpn_types::upvpn_server::VpnSessionStatus::Ended(_) => {
-                                tracing::info!("watcher end state received: {vpn_session_status}");
-                                return true;
-                            }
-                            upvpn_types::upvpn_server::VpnSessionStatus::ServerCreated(_)
-                            | upvpn_types::upvpn_server::VpnSessionStatus::ServerRunning(_)
-                            | upvpn_types::upvpn_server::VpnSessionStatus::Accepted(_) => {}
-                        };
-                    }
-                    Err(err) => {
-                        // todo: this could be transient error? so we don't end the watch here
-                        tracing::error!(
-                            "watch received error from server for {vpn_session_status_request}: {}",
-                            err.message()
-                        )
+                if let Some(last_vpn_session_status) = last_vpn_session_status {
+                    if last_vpn_session_status == vpn_session_status {
+                        return false;
                     }
                 }
+
+                if let Err(e) = self
+                    .daemon_tx
+                    .send(DaemonEvent::VpnSessionStatus(vpn_session_status.clone()))
+                {
+                    tracing::error!("Failed to notify daemon from watcher; ending watch for {vpn_session_status_request}: {e}");
+                    return true;
+                }
+
+                match vpn_session_status {
+                    VpnSessionStatus::Failed(_)
+                    | VpnSessionStatus::ServerReady(_)
+                    | VpnSessionStatus::ClientConnected(_)
+                    | VpnSessionStatus::Ended(_) => {
+                        tracing::info!("watcher end state received: {vpn_session_status}");
+                        return true;
+                    }
+                    VpnSessionStatus::ServerCreated(_)
+                    | VpnSessionStatus::ServerRunning(_)
+                    | VpnSessionStatus::Accepted(_) => {}
+                };
             }
             Err(err) => {
-                // transient error: don't end the watch here
-                tracing::error!("failed to connect to upvpn service from watcher for {vpn_session_status_request}: {err}");
+                // could be transient (no answer, a server restarting): the watch goes on,
+                // and ends when the session is ended
+                tracing::error!("watch received error for {vpn_session_status_request}: {err}")
             }
         }
         false

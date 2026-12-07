@@ -22,6 +22,8 @@ const INFO: &[&str] = &[
     "tower",
     "tokio_util",
     "tonic",
+    "reqwest",
+    "hyper_util",
 ];
 
 const ERROR: &[&str] = &[];

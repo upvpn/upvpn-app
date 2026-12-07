@@ -8,9 +8,10 @@ use upvpn_migration::DbErr;
 use upvpn_types::{
     location::Location,
     notification::Notification,
-    upvpn_server::{ClientConnected, EndSession, NewSession, UserCredentials, VpnSessionStatus},
+    upvpn_server::{Accepted, EndSession, NewSession, UserCredentials, VpnSessionStatus},
     vpn_session::VpnStatus,
 };
+use uuid::Uuid;
 
 use crate::{
     controller::ControllerServerAndEventBroadcaster,
@@ -20,7 +21,7 @@ use crate::{
     state::DaemonState,
     vpn_session::{
         handler::{VpnSessionError, VpnSessionHandler},
-        storage::{SessionInfo, VpnSessionStorage},
+        storage::VpnSessionStorage,
     },
     ResponseTx,
 };
@@ -38,6 +39,8 @@ pub struct Daemon {
     tunnel_state_machine_handle: TunnelStateMachineHandle,
     location_storage: LocationStorage,
     shutdown: Option<Shutdown>,
+    /// request id of the new session the server is being asked for and has not answered yet
+    requesting: Option<Uuid>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -70,7 +73,6 @@ pub enum DaemonCommand {
     GetVpnStatus(ResponseTx<VpnStatus, DaemonError>),
     GetNotifications(ResponseTx<Vec<Notification>, DaemonError>),
     AckNotification(ResponseTx<(), DaemonError>, String),
-    LatestAppVersion(ResponseTx<String, DaemonError>),
 }
 
 pub type DaemonReceiver = tokio::sync::mpsc::UnboundedReceiver<DaemonEvent>;
@@ -145,6 +147,13 @@ pub enum DaemonEvent {
     Command(DaemonCommand),
     /// Initiated by signals like ctrl-c, SIGINT or SIGTERM
     Shutdown,
+    /// The server's answer, or the lack of one, to the new session asked for on connect
+    NewSessionResult {
+        request_id: Uuid,
+        device_unique_id: Uuid,
+        location: Location,
+        result: Result<Accepted, VpnSessionError>,
+    },
     /// Vpn Session Status received from Server
     VpnSessionStatus(VpnSessionStatus),
     /// Tunnel has changed state.
@@ -177,7 +186,12 @@ impl Display for DaemonEvent {
                 DaemonCommand::GetVpnStatus(_) => "GetVpnStatus".into(),
                 DaemonCommand::GetNotifications(_) => "GetNotifications".into(),
                 DaemonCommand::AckNotification(_, id) => format!("AckNotification: {id}"),
-                DaemonCommand::LatestAppVersion(_) => "LatestAppVersion".into(),
+            },
+            DaemonEvent::NewSessionResult {
+                request_id, result, ..
+            } => match result {
+                Ok(accepted) => format!("NewSessionResult: {accepted}"),
+                Err(err) => format!("NewSessionResult: {request_id} failed: {err}"),
             },
             DaemonEvent::Shutdown => "Shutdown".into(),
             DaemonEvent::VpnSessionStatus(status) => format!("VpnSessionStatus: {status}"),
@@ -235,6 +249,7 @@ impl Daemon {
             tunnel_state_machine_handle,
             location_storage,
             shutdown,
+            requesting: None,
         }
     }
 
@@ -298,6 +313,15 @@ impl Daemon {
         tracing::debug!("daemon event: {event}");
         match event {
             DaemonEvent::Command(command) => self.handle_command(command).await,
+            DaemonEvent::NewSessionResult {
+                request_id,
+                device_unique_id,
+                location,
+                result,
+            } => {
+                self.handle_new_session_result(request_id, device_unique_id, location, result)
+                    .await
+            }
             DaemonEvent::VpnSessionStatus(vpn_session_status) => {
                 self.handle_vpn_session_status(vpn_session_status).await
             }
@@ -315,11 +339,6 @@ impl Daemon {
             .tunnel_state_transition(transition.clone(), self.state.vpn_status())
             .await
             .expect("failed to process tunnel state transition");
-
-        if let Some(session_info) = processed.client_connected {
-            tracing::info!("client connected {}", session_info.request_id);
-            self.client_connected(session_info).await;
-        }
 
         if let Some(tunnel_command) = processed.tunnel_command {
             tracing::info!("sending tunnel command after tunnel state transition");
@@ -394,22 +413,7 @@ impl Daemon {
             DaemonCommand::GetVpnStatus(tx) => self.on_get_vpn_status(tx).await,
             DaemonCommand::GetNotifications(tx) => self.on_get_notifications(tx).await,
             DaemonCommand::AckNotification(tx, id) => self.on_ack_notification(tx, id).await,
-            DaemonCommand::LatestAppVersion(tx) => self.on_latest_app_version(tx).await,
         }
-    }
-
-    async fn on_latest_app_version(&self, tx: ResponseTx<String, DaemonError>) {
-        let device_handler = self.device_handler.clone();
-        tokio::spawn(async move {
-            Self::oneshot_send(
-                tx,
-                device_handler
-                    .latest_app_version()
-                    .await
-                    .map_err(DaemonError::DeviceError),
-                "on_latest_app_version",
-            );
-        });
     }
 
     async fn on_get_notifications(&self, tx: ResponseTx<Vec<Notification>, DaemonError>) {
@@ -447,18 +451,30 @@ impl Daemon {
         }
     }
 
+    /// Starts a new session: the server is asked for it in a task of its own, and the
+    /// daemon goes on handling events (a disconnect, a status request) while it answers.
+    /// The answer comes back as [`DaemonEvent::NewSessionResult`].
     async fn on_connect_inner(&mut self, location: Location) -> Result<VpnStatus, DaemonError> {
         if let Some(location) = self.state.vpn_session_in_progress() {
             tracing::warn!("another vpn session in progress: {location}");
             return Err(DaemonError::AnotherVpnSessionInProgress(location));
         }
 
+        // before the record of the session: nothing is left behind if there is no device
+        let device_unique_id = self.device_storage.get_device_unique_id().await?;
+
         let request_id = self
             .vpn_session_storage
             .new_session(location.clone())
             .await?;
 
-        let device_unique_id = self.device_storage.get_device_unique_id().await?;
+        self.requesting = Some(request_id);
+        let vpn_status = VpnStatus::Requesting(location.clone());
+        self.set_vpn_status(vpn_status.clone()).await;
+
+        // the network is open now: the firewall of the session to come lets the API
+        // through at the address its host has at this time
+        self.refresh_allowed_endpoint();
 
         let new_session = NewSession {
             request_id,
@@ -466,20 +482,50 @@ impl Daemon {
             location_code: location.code.clone(),
         };
 
-        match self
-            .vpn_session_handler
-            .new_session(new_session.clone())
-            .await
-        {
+        let vpn_session_handler = self.vpn_session_handler.clone();
+        let sender = DaemonEventSender::from(self.daemon_command_sender.clone());
+        tokio::spawn(async move {
+            let result = vpn_session_handler.new_session(new_session).await;
+            if let Err(e) = sender.send(DaemonEvent::NewSessionResult {
+                request_id,
+                device_unique_id,
+                location,
+                result,
+            }) {
+                tracing::error!("failed to send new session result to Daemon: {e}");
+            }
+        });
+
+        Ok(vpn_status)
+    }
+
+    async fn handle_new_session_result(
+        &mut self,
+        request_id: Uuid,
+        device_unique_id: Uuid,
+        location: Location,
+        result: Result<Accepted, VpnSessionError>,
+    ) {
+        if self.requesting != Some(request_id) {
+            // Disconnected while the server was being asked: the record is marked, and the
+            // request is ended on the server by its request id (see end_session), which the
+            // vpn session service does after this request, in the order they were made.
+            tracing::info!("dropping result of new session request {request_id}: no longer wanted");
+            return;
+        }
+        self.requesting = None;
+
+        match result {
             Ok(accepted) => {
                 // update local record
-                self.vpn_session_storage
-                    .update_on_accepted(accepted)
-                    .await?;
-                // update state
-                self.state.accepted(location.clone());
-
-                Ok(VpnStatus::Accepted(location))
+                if let Err(err) = self.vpn_session_storage.update_on_accepted(accepted).await {
+                    // the session goes on without its uuid: it is ended by its request id
+                    tracing::error!("failed to save accepted session {request_id}: {err}");
+                }
+                // the watcher may already have brought a later status
+                if let VpnStatus::Requesting(_) = self.state.vpn_status() {
+                    self.set_vpn_status(VpnStatus::Accepted(location)).await;
+                }
             }
             Err(err) => {
                 tracing::error!("cannot connect: {err}");
@@ -487,9 +533,9 @@ impl Daemon {
                 // answer came back): the record is kept and marked, and the request is ended
                 // on the server by its request id. Now, without holding up the failure; and
                 // if that does not get through, by the reclaimer.
-                self.vpn_session_storage
-                    .mark_for_deletion(request_id)
-                    .await?;
+                if let Err(err) = self.vpn_session_storage.mark_for_deletion(request_id).await {
+                    tracing::error!("failed to mark {request_id} for deletion: {err}");
+                }
                 let vpn_session_storage = self.vpn_session_storage.clone();
                 let vpn_session_handler = self.vpn_session_handler.clone();
                 tokio::spawn(async move {
@@ -497,7 +543,7 @@ impl Daemon {
                         request_id,
                         device_unique_id,
                         // none was given: ended by request id
-                        vpn_session_uuid: uuid::Uuid::nil(),
+                        vpn_session_uuid: Uuid::nil(),
                         reason: "new session failed".into(),
                     };
                     match vpn_session_handler.end_session(end_session).await {
@@ -516,9 +562,24 @@ impl Daemon {
                     .state
                     .add_notification_for_failed_new_session(request_id, location, err);
                 self.add_notification(notification).await;
-                Ok(VpnStatus::Disconnected)
+                self.set_vpn_status(VpnStatus::Disconnected).await;
             }
         }
+    }
+
+    /// Resolves the API's host and has the tunnel state machine let that address through
+    /// the firewall, in a task: the address is in place by the time the tunnel is set up.
+    fn refresh_allowed_endpoint(&self) {
+        let command_tx = self.tunnel_state_machine_handle.command_tx().clone();
+        tokio::spawn(async move {
+            if let Some(addr) = upvpn_server::endpoint::resolve_and_pin().await {
+                let (tx, _rx) = futures::channel::oneshot::channel();
+                let _ = command_tx.unbounded_send(TunnelCommand::AllowEndpoint(
+                    crate::allowed_endpoint(addr),
+                    tx,
+                ));
+            }
+        });
     }
 
     async fn on_connect(
@@ -546,7 +607,8 @@ impl Daemon {
             VpnStatus::ServerReady(_) | VpnStatus::Connecting(_) | VpnStatus::Connected(_, _) => {
                 self.send_tunnel_command(TunnelCommand::Disconnect)
             }
-            VpnStatus::Accepted(_)
+            VpnStatus::Requesting(_)
+            | VpnStatus::Accepted(_)
             | VpnStatus::ServerCreated(_)
             | VpnStatus::ServerRunning(_)
             | VpnStatus::Disconnecting(_)
@@ -607,44 +669,10 @@ impl Daemon {
         Ok(())
     }
 
-    async fn client_connected(&self, session_info: SessionInfo) {
-        let device_storage = self.device_storage.clone();
-        let vpn_session_handler = self.vpn_session_handler.clone();
-        tokio::spawn(async move {
-            async fn call_client_connected(
-                session_info: SessionInfo,
-                device_storage: DeviceStorage,
-                vpn_session_handler: VpnSessionHandler,
-            ) -> Result<(), DaemonError> {
-                let device_unique_id = device_storage.get_device_unique_id().await?;
-
-                let client_connected = ClientConnected {
-                    request_id: session_info.request_id,
-                    device_unique_id,
-                    vpn_session_uuid: session_info.vpn_session_id,
-                };
-
-                let _ = vpn_session_handler
-                    .client_connected(client_connected.clone())
-                    .await;
-                Ok(())
-            }
-
-            if let Err(e) =
-                call_client_connected(session_info.clone(), device_storage, vpn_session_handler)
-                    .await
-            {
-                tracing::error!(
-                    "couldn't make client connected call on server: {session_info}: {e}"
-                );
-            }
-
-            Ok::<(), DaemonError>(())
-        });
-    }
-
     async fn on_disconnect_inner(&mut self, end_reason: String) -> Result<VpnStatus, DaemonError> {
         self.tunnel_command_on_disconnect().await;
+        // an answer to a new session request still on its way is no longer wanted
+        self.requesting = None;
         self.end_session(end_reason).await?;
         let status = self.state.update_state_on_disconnect();
         self.controller_server_and_event_broadcaster

@@ -30,7 +30,6 @@ pub struct TunnelTransitionProcessed {
     pub tunnel_command: Option<TunnelCommand>,
     pub end_session: Option<String>,
     pub notification: Option<Notification>,
-    pub client_connected: Option<SessionInfo>,
 }
 
 #[derive(Clone)]
@@ -382,112 +381,97 @@ impl VpnSessionStorage {
             .one(&self.db)
             .await?;
 
-        let (vpn_status, tunnel_command, end_session, notification, client_connected) =
-            match vpn_session {
-                Some(vpn_session) => {
-                    tracing::info!(
-                        "vpn session status {:?} during tunnel transition",
-                        vpn_session.server_status
-                    );
-                    let location: Location = vpn_session.clone().into();
-                    match transition {
-                        TunnelStateTransition::Disconnected => {
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Connecting(_) => {
-                            (VpnStatus::Connecting(location), None, None, None, None)
-                        }
-                        TunnelStateTransition::Connected(_) => {
-                            let mut vpn_session_updated: upvpn_entity::vpn_session::ActiveModel =
-                                vpn_session.clone().into();
-                            vpn_session_updated.server_status =
-                                Set(Some(String::from(StorageServerStatus::ClientConnected)));
-                            vpn_session_updated.update(&self.db).await?;
+        let (vpn_status, tunnel_command, end_session, notification) = match vpn_session {
+            Some(vpn_session) => {
+                tracing::info!(
+                    "vpn session status {:?} during tunnel transition",
+                    vpn_session.server_status
+                );
+                let location: Location = vpn_session.clone().into();
+                match transition {
+                    TunnelStateTransition::Disconnected { .. } => {
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Connecting(_) => {
+                        (VpnStatus::Connecting(location), None, None, None)
+                    }
+                    TunnelStateTransition::Connected(_) => {
+                        let mut vpn_session_updated: upvpn_entity::vpn_session::ActiveModel =
+                            vpn_session.clone().into();
+                        vpn_session_updated.server_status =
+                            Set(Some(String::from(StorageServerStatus::ClientConnected)));
+                        vpn_session_updated.update(&self.db).await?;
 
-                            (
-                                VpnStatus::Connected(location, Utc::now()),
-                                None,
-                                None,
-                                None,
-                                Some(SessionInfo {
-                                    request_id: Uuid::parse_str(&vpn_session.request_id).unwrap(),
-                                    vpn_session_id: Uuid::parse_str(
-                                        &vpn_session.session_uuid.unwrap(),
-                                    )
-                                    .unwrap(),
-                                }),
-                            )
-                        }
-                        TunnelStateTransition::Disconnecting(_) => {
-                            (VpnStatus::Disconnecting(location), None, None, None, None)
-                        }
-                        TunnelStateTransition::Error(error_state) => {
-                            tracing::error!("tunnel errored: {error_state:?}");
-                            (
-                                VpnStatus::Disconnected,
-                                Some(TunnelCommand::Disconnect),
-                                Some(self.message_from_error(&error_state)),
-                                Some(Notification {
-                                    id: format!("ce-{}", &vpn_session.request_id),
-                                    message: self.message_from_error(&error_state),
-                                    notification_type: NotificationType::ClientFailed,
-                                    timestamp: Utc::now(),
-                                }),
-                                None,
-                            )
-                        }
+                        // nothing to tell the server: it sees the device connect
+                        (VpnStatus::Connected(location, Utc::now()), None, None, None)
+                    }
+                    TunnelStateTransition::Disconnecting(_) => {
+                        (VpnStatus::Disconnecting(location), None, None, None)
+                    }
+                    TunnelStateTransition::Error(error_state) => {
+                        tracing::error!("tunnel errored: {error_state:?}");
+                        (
+                            VpnStatus::Disconnected,
+                            Some(TunnelCommand::Disconnect),
+                            Some(self.message_from_error(&error_state)),
+                            Some(Notification {
+                                id: format!("ce-{}", &vpn_session.request_id),
+                                message: self.message_from_error(&error_state),
+                                notification_type: NotificationType::ClientFailed,
+                                timestamp: Utc::now(),
+                            }),
+                        )
                     }
                 }
-                None => {
-                    tracing::info!("No vpn session found during tunnel transition");
-                    match transition {
-                        TunnelStateTransition::Disconnected => {
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Connecting(_) => {
-                            tracing::warn!(
-                                "dropping connecting state transition as no vpn session found"
-                            );
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Connected(_) => {
-                            tracing::warn!(
-                                "dropping connected state transition as no vpn session found"
-                            );
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Disconnecting(_) => {
-                            if let VpnStatus::Disconnecting(location) = current_state {
-                                (VpnStatus::Disconnecting(location), None, None, None, None)
-                            } else {
-                                panic!("No vpn session found; current state is {current_state} and tunnel transitioned to disconnecting");
-                            }
-                        }
-                        TunnelStateTransition::Error(error_state) => {
-                            tracing::error!("tunnel errored: {error_state:?}");
-                            (
-                                VpnStatus::Disconnected,
-                                Some(TunnelCommand::Disconnect),
-                                Some(self.message_from_error(&error_state)),
-                                Some(Notification {
-                                    id: "unknown".into(),
-                                    message: self.message_from_error(&error_state),
-                                    notification_type: NotificationType::ClientFailed,
-                                    timestamp: Utc::now(),
-                                }),
-                                None,
-                            )
+            }
+            None => {
+                tracing::info!("No vpn session found during tunnel transition");
+                match transition {
+                    TunnelStateTransition::Disconnected { .. } => {
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Connecting(_) => {
+                        tracing::warn!(
+                            "dropping connecting state transition as no vpn session found"
+                        );
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Connected(_) => {
+                        tracing::warn!(
+                            "dropping connected state transition as no vpn session found"
+                        );
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Disconnecting(_) => {
+                        if let VpnStatus::Disconnecting(location) = current_state {
+                            (VpnStatus::Disconnecting(location), None, None, None)
+                        } else {
+                            panic!("No vpn session found; current state is {current_state} and tunnel transitioned to disconnecting");
                         }
                     }
+                    TunnelStateTransition::Error(error_state) => {
+                        tracing::error!("tunnel errored: {error_state:?}");
+                        (
+                            VpnStatus::Disconnected,
+                            Some(TunnelCommand::Disconnect),
+                            Some(self.message_from_error(&error_state)),
+                            Some(Notification {
+                                id: "unknown".into(),
+                                message: self.message_from_error(&error_state),
+                                notification_type: NotificationType::ClientFailed,
+                                timestamp: Utc::now(),
+                            }),
+                        )
+                    }
                 }
-            };
+            }
+        };
 
         Ok(TunnelTransitionProcessed {
             vpn_status,
             tunnel_command,
             end_session,
             notification,
-            client_connected,
         })
     }
 }

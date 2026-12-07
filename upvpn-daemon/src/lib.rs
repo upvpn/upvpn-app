@@ -31,7 +31,7 @@ use upvpn_config::config;
 pub type ResponseTx<T, E> = oneshot::Sender<Result<T, E>>;
 pub type AckTx = oneshot::Sender<()>;
 
-use std::{error::Error, path::PathBuf};
+use std::{error::Error, net::SocketAddr, path::PathBuf};
 
 use crate::{
     controller::ControllerServer,
@@ -144,15 +144,19 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
     #[cfg(target_os = "windows")]
     let (_volume_update_tx, volume_update_rx) = futures::channel::mpsc::unbounded();
 
-    let allowed_endpoint = AllowedEndpoint {
-        #[cfg(windows)]
-        clients: vec![std::env::current_exe().expect("daemon executable path not available")],
-        endpoint: Endpoint::new(
-            config.allowed_endpoint_ipv4().clone(),
-            44444,
-            talpid_types::net::TransportProtocol::Tcp,
-        ),
+    // The address of the API as its host resolves now; it is resolved again whenever a
+    // session is started. Without network yet, the configured address stands in until then.
+    let api_address = match upvpn_server::endpoint::resolve_and_pin().await {
+        Some(address) => address,
+        None => {
+            let port = upvpn_server::endpoint::api_host_port()
+                .map(|(_, port)| port)
+                .unwrap_or(443);
+            tracing::warn!("could not resolve the API's host, the firewall allows the configured address until it is");
+            SocketAddr::new(*config.allowed_endpoint_ipv4(), port)
+        }
     };
+    let allowed_endpoint = allowed_endpoint(api_address);
 
     let resource_dir: PathBuf = std::env::current_exe()
         .expect("error getting current_exe path")
@@ -206,6 +210,25 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
         location_storage,
         Some(shutdown_manager.new_shutdown()),
     ))
+}
+
+/// The API, as the one endpoint the firewall never blocks for the daemon: sessions can
+/// be ended on the server while a tunnel is being set up or has failed.
+pub(crate) fn allowed_endpoint(address: SocketAddr) -> AllowedEndpoint {
+    AllowedEndpoint {
+        // the daemon alone: on Windows by its executable, elsewhere as what runs as root
+        #[cfg(windows)]
+        clients: AllowedClients::from(vec![
+            std::env::current_exe().expect("daemon executable path not available")
+        ]),
+        #[cfg(unix)]
+        clients: AllowedClients::Root,
+        endpoint: Endpoint::new(
+            address.ip(),
+            address.port(),
+            talpid_types::net::TransportProtocol::Tcp,
+        ),
+    }
 }
 
 fn user_check() {

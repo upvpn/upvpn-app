@@ -9,14 +9,10 @@ pub mod storage;
 pub enum DeviceError {
     #[error("device service is unavailable")]
     DeviceServiceUnavailable,
-    #[error("server error: {0}")]
-    Server(#[from] tonic::Status),
-    #[error("error connecting to server: {0}")]
-    Connection(#[from] tonic::transport::Error),
+    #[error("server api: {0}")]
+    Api(#[from] upvpn_server::RestError),
     #[error("db error: {0}")]
     DbErr(#[from] DbErr),
     #[error("failed to initialize device: {0}")]
     InitError(String),
-    #[error("SSO REST error: {0}")]
-    SsoRestError(String),
 }

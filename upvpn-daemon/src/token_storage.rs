@@ -3,7 +3,7 @@ use upvpn_migration::{
     sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set},
     DbErr,
 };
-use upvpn_server::auth::TokenProvider;
+use upvpn_server::TokenProvider;
 
 #[derive(Debug, Clone)]
 pub struct TokenStorage {
