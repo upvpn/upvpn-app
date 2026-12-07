@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "react-hot-toast";
-import { MdRefresh, MdStar } from "react-icons/md";
+import { MdRefresh } from "react-icons/md";
+import { DateTime } from "luxon";
 import Layout from "../components/Layout";
 import Navbar from "../components/Navbar";
 import Spinner from "../components/Spinner";
@@ -10,12 +11,20 @@ import { PurchasePlan, UiError, UserPlan } from "../lib/types";
 import { handleEnterKey, handleError } from "../lib/util";
 
 // same fixed plans as Android and iOS apps
-const PREPAID_AMOUNTS_CENTS = [499, 999, 1499, 2499];
+const PREPAID_AMOUNTS_CENTS = [499, 999, 1499, 2500];
+// paying this much adds more than it to the balance
+const BONUS_AMOUNT_CENTS = 2500;
+const BONUS_CENTS = 500;
 const YEARLY_PRICE_CENTS = 3999;
 
 const dollars = (cents: number): string => {
   const sign = cents < 0 ? "-" : "";
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
+};
+
+// $25 and not $25.00
+const wholeDollars = (cents: number): string => {
+  return cents % 100 === 0 ? `$${cents / 100}` : dollars(cents);
 };
 
 const isSamePlan = (a: PurchasePlan | undefined, b: PurchasePlan): boolean => {
@@ -30,6 +39,7 @@ const isSamePlan = (a: PurchasePlan | undefined, b: PurchasePlan): boolean => {
 
 type PriceCapsuleProps = {
   price: string;
+  badge?: string;
   isSelected: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -37,22 +47,30 @@ type PriceCapsuleProps = {
 
 const PriceCapsule = ({
   price,
+  badge,
   isSelected,
   disabled,
   onClick,
 }: PriceCapsuleProps) => {
   return (
-    <button
-      className={`btn btn-sm rounded-full font-semibold text-info bg-base-100 hover:bg-base-100 ${
-        isSelected
-          ? "border-2 border-info hover:border-info"
-          : "border-2 border-transparent hover:border-transparent"
-      }`}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {price}
-    </button>
+    <div className="relative">
+      <button
+        className={`btn btn-sm rounded-full font-semibold text-info bg-base-100 hover:bg-base-100 ${
+          isSelected
+            ? "border-2 border-info hover:border-info"
+            : "border-2 border-transparent hover:border-transparent"
+        }`}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {price}
+      </button>
+      {badge !== undefined && (
+        <span className="badge badge-success badge-sm font-bold absolute -top-2.5 -right-8 pointer-events-none whitespace-nowrap">
+          {badge}
+        </span>
+      )}
+    </div>
   );
 };
 
@@ -61,6 +79,12 @@ type CurrentPlanProps = {
 };
 
 const CurrentPlan = ({ userPlan }: CurrentPlanProps) => {
+  const yearly =
+    userPlan.type === "AnnualSubscription" ? userPlan.content : undefined;
+  const startedAt = yearly?.startedAt
+    ? DateTime.fromISO(yearly.startedAt)
+    : undefined;
+
   return (
     <div>
       <div className="text-xs font-semibold text-base-content/50 uppercase tracking-wider px-4 pb-1">
@@ -76,14 +100,22 @@ const CurrentPlan = ({ userPlan }: CurrentPlanProps) => {
           )}
           {userPlan.type !== "PayAsYouGo" && (
             <div className="flex flex-col gap-2">
-              <span>Yearly</span>
-              <div className="divider my-0"></div>
-              <div className="flex flex-row items-center gap-3 text-info">
-                <MdStar size="1.5em" />
-                <span className="text-base-content">
-                  You're on the best plan
-                </span>
+              <div className="flex flex-row justify-between">
+                <span>Yearly</span>
+                {startedAt !== undefined && startedAt.isValid && (
+                  <span className="opacity-70">
+                    Since {startedAt.toLocaleString(DateTime.DATE_MED)}
+                  </span>
+                )}
               </div>
+              <div className="divider my-0"></div>
+              <div className="flex flex-row justify-between">
+                <span>Pay as you go</span>
+                <span>Balance {dollars(yearly?.balance ?? 0)}</span>
+              </div>
+              <span className="text-xs opacity-70">
+                Used for premium locations
+              </span>
             </div>
           )}
         </div>
@@ -100,7 +132,9 @@ function Plan() {
   const [selected, setSelected] = useState<PurchasePlan | undefined>(undefined);
   const [purchasing, setPurchasing] = useState(false);
 
-  const canPurchase = userPlan?.type === "PayAsYouGo";
+  // the balance can be added to on every plan: on the yearly plan it pays for
+  // premium locations. The yearly plan is offered to those who are not on it.
+  const canUpgrade = userPlan?.type === "PayAsYouGo";
 
   const loadUserPlan = async () => {
     setErrored(false);
@@ -127,6 +161,13 @@ function Plan() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
+  // the yearly plan was bought: it is no longer offered
+  useEffect(() => {
+    if (!canUpgrade && selected?.type === "AnnualSubscription") {
+      setSelected(undefined);
+    }
+  }, [canUpgrade, selected]);
+
   const onBuy = () => {
     if (selected === undefined || purchasing) {
       return;
@@ -150,7 +191,7 @@ function Plan() {
       return "Buy Now";
     }
     if (selected.type === "PayAsYouGo") {
-      return `Add ${dollars(selected.content)} to balance`;
+      return `Add ${wholeDollars(selected.content)} to balance`;
     }
     return "Upgrade";
   };
@@ -160,6 +201,11 @@ function Plan() {
       return "";
     }
     if (selected.type === "PayAsYouGo") {
+      if (selected.content === BONUS_AMOUNT_CENTS) {
+        return `Pay ${wholeDollars(BONUS_AMOUNT_CENTS)} receive ${wholeDollars(
+          BONUS_AMOUNT_CENTS + BONUS_CENTS
+        )} in usage credit. That's ${wholeDollars(BONUS_CENTS)} free!`;
+      }
       return "Prepaid balance never expires.";
     }
     return "Yearly at just $3.33/mo. Unlimited data.";
@@ -198,20 +244,23 @@ function Plan() {
               <div className="card bg-base-200 border border-base-300 shadow-sm rounded-box">
                 <div className="card-body px-4 py-3 gap-1">
                   <h2 className="font-semibold">Prepaid Credit</h2>
-                  <p className="text-sm opacity-70">
-                    Add to Pay-as-you-go balance
-                  </p>
+                  <p className="text-sm opacity-70">Top up balance</p>
                   <div className="divider my-0"></div>
-                  <div className="grid grid-cols-2 gap-3 justify-items-center py-1">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-4 justify-items-center pt-3 pb-1">
                     {PREPAID_AMOUNTS_CENTS.map((amountCents) => (
                       <PriceCapsule
                         key={amountCents}
-                        price={dollars(amountCents)}
+                        price={wholeDollars(amountCents)}
+                        badge={
+                          amountCents === BONUS_AMOUNT_CENTS
+                            ? `${wholeDollars(BONUS_CENTS)} FREE`
+                            : undefined
+                        }
                         isSelected={isSamePlan(selected, {
                           type: "PayAsYouGo",
                           content: amountCents,
                         })}
-                        disabled={!canPurchase}
+                        disabled={purchasing}
                         onClick={() =>
                           setSelected({
                             type: "PayAsYouGo",
@@ -224,36 +273,35 @@ function Plan() {
                 </div>
               </div>
 
-              <div
-                className={`card bg-base-200 border border-base-300 shadow-sm rounded-box ${
-                  canPurchase ? "cursor-pointer" : ""
-                }`}
-                onClick={() => {
-                  if (canPurchase) {
-                    setSelected({ type: "AnnualSubscription" });
-                  }
-                }}
-              >
-                <div className="card-body px-4 py-3">
-                  <div className="flex flex-row justify-between items-center">
-                    <div className="flex flex-col gap-1">
-                      <h2 className="font-semibold">Yearly Plan</h2>
-                      <p className="text-sm opacity-70">Get unlimited data</p>
+              {canUpgrade && (
+                <div
+                  className="card bg-base-200 border border-base-300 shadow-sm rounded-box cursor-pointer"
+                  onClick={() => setSelected({ type: "AnnualSubscription" })}
+                >
+                  <div className="card-body px-4 py-3">
+                    <div className="flex flex-row justify-between items-center">
+                      <div className="flex flex-col gap-1">
+                        <h2 className="font-semibold">Yearly plan</h2>
+                        <p className="text-sm opacity-70">Just $3.33/mo</p>
+                        <p className="text-sm opacity-70">Unlimited data</p>
+                      </div>
+                      <PriceCapsule
+                        price={`${dollars(YEARLY_PRICE_CENTS)}/year`}
+                        isSelected={isSamePlan(selected, {
+                          type: "AnnualSubscription",
+                        })}
+                        disabled={purchasing}
+                        onClick={() =>
+                          setSelected({ type: "AnnualSubscription" })
+                        }
+                      />
                     </div>
-                    <PriceCapsule
-                      price={`${dollars(YEARLY_PRICE_CENTS)}/year`}
-                      isSelected={isSamePlan(selected, {
-                        type: "AnnualSubscription",
-                      })}
-                      disabled={!canPurchase}
-                      onClick={() => setSelected({ type: "AnnualSubscription" })}
-                    />
                   </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            {canPurchase && (
+            {
               <div className="flex flex-col gap-2 px-4 pb-4">
                 <p
                   className={`text-sm text-center opacity-70 min-h-10 px-2 flex items-center justify-center ${
@@ -274,7 +322,7 @@ function Plan() {
                   )}
                 </button>
               </div>
-            )}
+            }
           </div>
         )}
       </div>
