@@ -192,13 +192,13 @@ function DedicatedCatalog() {
                 <div className="flex flex-col items-start gap-2">
                   <span className="text-sm">
                     Finish the payment in the browser. Your server is listed in
-                    locations after it and is ready within a few minutes.
+                    Servers after it and is ready within a few minutes.
                   </span>
                   <button
                     className="btn btn-xs"
-                    onClick={() => navigate("/locations")}
+                    onClick={() => navigate("/servers")}
                   >
-                    Go to locations
+                    Go to your servers
                   </button>
                 </div>
               </div>

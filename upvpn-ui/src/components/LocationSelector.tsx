@@ -30,10 +30,6 @@ function LocationSelector({}: Props) {
     return <Spinner className="w-12 h-12" />;
   }
 
-  const found = locations.find((value) => {
-    return value.city.includes("Ashburn") || value.city.includes("Hillsboro");
-  });
-
   const location = selected ? selected : defaultLocation(locations);
 
   // When no location is available let user reload locations
@@ -71,7 +67,8 @@ function LocationSelector({}: Props) {
   return (
     <button
       onClick={() => {
-        navigate("/locations");
+        // to where the selection was made
+        navigate(dedicated ? "/servers" : "/locations");
       }}
       className="btn btn-ghost btn-wide gap-1"
     >

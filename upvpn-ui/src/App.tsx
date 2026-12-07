@@ -12,6 +12,7 @@ import Settings from "./pages/Settings";
 import Help from "./pages/Help";
 import Plan from "./pages/Plan";
 import DedicatedCatalog from "./pages/DedicatedCatalog";
+import DedicatedServers from "./pages/DedicatedServers";
 import Refer from "./pages/Refer";
 import { NotificationProvider } from "./context/NotificationContext";
 import { AccountProvider } from "./context/AccountContext";
@@ -29,6 +30,7 @@ function App() {
                   <Route element={<ProtectedRoute />}>
                     <Route path="/" element={<Home />} />
                     <Route path="/locations" element={<Locations />} />
+                    <Route path="/servers" element={<DedicatedServers />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/help" element={<Help />} />
                     <Route path="/plan" element={<Plan />} />

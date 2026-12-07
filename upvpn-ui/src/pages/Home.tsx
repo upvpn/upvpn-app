@@ -22,6 +22,9 @@ import NotificationContext, {
 } from "../context/NotificationContext";
 import Timer from "../components/Timer";
 import { DateTime } from "luxon";
+import DedicatedServerContext, {
+  DedicatedServerContextInterface,
+} from "../context/DedicatedServerContext";
 
 type Props = {};
 
@@ -67,6 +70,16 @@ function Home({}: Props) {
 
   useEffect(() => {
     getNotifications();
+  }, []);
+
+  const { getServers } = useContext(
+    DedicatedServerContext
+  ) as DedicatedServerContextInterface;
+
+  // a dedicated server can be the selected location: its name is shown, and
+  // the selection is dropped when the server is gone
+  useEffect(() => {
+    getServers();
   }, []);
 
   useEffect(() => {

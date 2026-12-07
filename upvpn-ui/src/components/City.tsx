@@ -5,7 +5,11 @@ import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
 import { toast } from "react-hot-toast";
-import { handleEnterKey } from "../lib/util";
+import {
+  handleEnterKey,
+  isPremiumLocation,
+  SESSION_ACTIVE_MESSAGE,
+} from "../lib/util";
 import LocationWarmColdIcon from "./LocationWarmColdIcon";
 import { MdCheckCircle } from "react-icons/md";
 
@@ -23,7 +27,7 @@ function City({ location, enabled }: Props) {
     if (enabled === true) {
       setLocation(location);
     } else {
-      toast.error("Cannot change location when vpn session is in progress");
+      toast.error(SESSION_ACTIVE_MESSAGE, { id: "session-active" });
     }
   };
 
@@ -43,7 +47,13 @@ function City({ location, enabled }: Props) {
             width: "1.5em",
           }}
         />
-        <div className="font-bold">{location.city}</div>
+        <div className="font-bold">
+          {location.city}
+          {/* the name of most premium locations already has the mark */}
+          {isPremiumLocation(location) && !location.city.includes("💰") && (
+            <span title="Premium location"> 💰</span>
+          )}
+        </div>
       </div>
       <div className="flex flex-row gap-2 items-center">
         {selected && selected.code === location.code && (

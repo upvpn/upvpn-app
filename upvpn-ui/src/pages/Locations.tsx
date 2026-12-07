@@ -2,7 +2,6 @@ import { useContext, useEffect, useState } from "react";
 import Layout from "../components/Layout";
 import Spinner from "../components/Spinner";
 import LocationList from "../components/LocationList";
-import DedicatedServerList from "../components/DedicatedServerList";
 import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
@@ -11,6 +10,7 @@ import VpnStatusContext, {
 } from "../context/VpnStatusContext";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
+import { isVpnInProgress, SESSION_ACTIVE_MESSAGE } from "../lib/util";
 
 type Props = {};
 
@@ -24,26 +24,7 @@ const Locations = (props: Props) => {
     VpnStatusContext
   ) as VpnStatusContextInterface;
 
-  const listEnabled: boolean = (() => {
-    if (vpnStatus === undefined) {
-      return true;
-    }
-
-    switch (vpnStatus.type) {
-      case "Accepted":
-      case "Connecting":
-      case "Connected":
-      case "Disconnecting":
-      case "ServerReady":
-      case "ServerCreated":
-        return false;
-
-      default:
-        break;
-    }
-
-    return true;
-  })();
+  const listEnabled = !isVpnInProgress(vpnStatus);
 
   let [search, setSearch] = useState("");
 
@@ -72,7 +53,7 @@ const Locations = (props: Props) => {
   return (
     <Layout activeLocation={true}>
       <div>
-        <Navbar header="Locations" />
+        <Navbar header="Locations" back={false} />
 
         <div className="flex flex-col mx-4 items-center">
           <div className="flex items-center w-full px-4 gap-2 border border-base-content/20 rounded-lg h-12 bg-base-100 transition-all duration-200 focus-within:ring-1 focus-within:outline-none hover:ring-1">
@@ -100,6 +81,11 @@ const Locations = (props: Props) => {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          {!listEnabled && (
+            <div className="w-full px-1 pt-2 text-xs opacity-70">
+              {SESSION_ACTIVE_MESSAGE}
+            </div>
+          )}
           {loadingLocations ? <Spinner className="w-20 h-20" /> : <></>}
         </div>
         {!loadingLocations && locations.length > 0 && filtered.length == 0 ? (
@@ -133,7 +119,6 @@ const Locations = (props: Props) => {
           <></>
         )}
         <div className="mx-3">
-          <DedicatedServerList enabled={listEnabled} search={search} />
           <LocationList enabled={listEnabled} locations={filtered} />
         </div>
       </div>
