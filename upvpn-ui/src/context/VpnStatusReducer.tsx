@@ -1,4 +1,5 @@
 import { Location, VpnStatus } from "../lib/types";
+import { isSameVpnStatus } from "../lib/util";
 
 export interface VpnStatusState {
   loading: boolean;
@@ -7,74 +8,49 @@ export interface VpnStatusState {
 
 export enum VpnStatusActionKind {
   Connect = "CONNECT",
-  ConnectResponse = "CONNECT_RESPONSE",
   Disconnect = "DISCONNECT",
-  DisconnectResponse = "DISCONNECT_RESPONSE",
-  GetVpnStatus = "GET_VPN_STATUS",
-  GetVpnStatusResponse = "GET_VPN_STATUS_RESPONSE",
-  VpnStatusEvent = "VPN_STATUS_EVENT",
+  // status as the daemon reports it: from an event, the response to a
+  // command, or a poll
+  VpnStatus = "VPN_STATUS",
 }
 
-export interface VpnStatusAction {
-  type: VpnStatusActionKind;
-  payload: Location | number | string | undefined | VpnStatus;
-}
+export type VpnStatusAction =
+  | { type: VpnStatusActionKind.Connect; payload: Location }
+  | { type: VpnStatusActionKind.Disconnect; payload: Location }
+  | { type: VpnStatusActionKind.VpnStatus; payload: VpnStatus };
 
 const VpnStatusReducer = (
   state: VpnStatusState,
   action: VpnStatusAction
 ): VpnStatusState => {
-  const { type, payload } = action;
-
-  switch (type) {
+  switch (action.type) {
     case VpnStatusActionKind.Connect:
+      // shown at once, before the daemon answers. It is "Accepted" only when
+      // the backend has accepted the request, which the daemon reports.
       return {
-        ...state,
         loading: true,
-        vpnStatus: { type: "Accepted", payload: payload as Location },
-      };
-    case VpnStatusActionKind.ConnectResponse:
-      return {
-        ...state,
-        loading: false,
-        vpnStatus: payload as VpnStatus,
+        vpnStatus: { type: "Requesting", payload: action.payload },
       };
     case VpnStatusActionKind.Disconnect:
       return {
-        ...state,
         loading: true,
-        vpnStatus: { type: "Disconnecting", payload: payload as Location },
+        vpnStatus: { type: "Disconnecting", payload: action.payload },
       };
-    case VpnStatusActionKind.DisconnectResponse:
+    case VpnStatusActionKind.VpnStatus:
+      // same state object when nothing changed: a poll which finds what is
+      // already known renders nothing
+      if (!state.loading && isSameVpnStatus(state.vpnStatus, action.payload)) {
+        return state;
+      }
       return {
-        ...state,
         loading: false,
-        vpnStatus: payload as VpnStatus,
+        vpnStatus: isSameVpnStatus(state.vpnStatus, action.payload)
+          ? state.vpnStatus
+          : action.payload,
       };
-    case VpnStatusActionKind.GetVpnStatus:
-      return {
-        ...state,
-        loading: true,
-        vpnStatus: payload as VpnStatus,
-      };
-    case VpnStatusActionKind.GetVpnStatusResponse:
-      return {
-        ...state,
-        loading: false,
-        vpnStatus: payload as VpnStatus,
-      };
-
-    case VpnStatusActionKind.VpnStatusEvent:
-      return {
-        ...state,
-        vpnStatus: payload as VpnStatus,
-      };
-
     default:
-      break;
+      return state;
   }
-
-  return state;
 };
 
 export default VpnStatusReducer;

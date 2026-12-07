@@ -11,6 +11,7 @@ export function getLocationFromVpnStatus(status: VpnStatus, locations: Location[
 
     const locationInner = () => {
         switch (status.type) {
+            case "Requesting":
             case "Accepted":
             case "ServerCreated":
             case "ServerRunning":
@@ -40,6 +41,7 @@ export const isVpnInProgress = (vpnStatus: VpnStatus | undefined) => {
     }
 
     switch (vpnStatus.type) {
+        case "Requesting":
         case "Accepted":
         case "Connecting":
         case "Connected":
@@ -166,10 +168,27 @@ export const send_desktop_notification = async (message: string): Promise<boolea
 }
 
 export const defaultLocation = (locations: Location[]): undefined | Location => {
+    // the one the API marks, when it marks one
+    const marked = locations.find((value) => value.is_default === true);
+    if (marked !== undefined) {
+        return marked;
+    }
     return locations.find((value) => {
         return value.city.includes("Ashburn") || value.city.includes("Hillsboro");
     })
 }
+
+export const isPremiumLocation = (location: Location): boolean => {
+    return location.price?.tier === "premium";
+}
+
+// same status, compared by value: the one from an event and the one from a
+// poll are different objects
+export const isSameVpnStatus = (a: VpnStatus | undefined, b: VpnStatus | undefined): boolean => {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export const SESSION_ACTIVE_MESSAGE = "A VPN session is active. End it to select a location.";
 
 export const handleEnterKey = (func: () => void) => {
     const handleEnterKeyInternal = (e: KeyboardEvent<HTMLInputElement>) => {

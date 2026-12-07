@@ -126,6 +126,26 @@ function Home({}: Props) {
     switch (vpnStatus.type) {
       case "Disconnected":
         return defaultHomeUIState;
+      case "Requesting":
+        return {
+          displayShield: <BsShieldSlash size="4em" />,
+          vpnStatusMessage: (
+            <div className="badge badge-outline badge-lg">Requesting</div>
+          ),
+          progressBar: (
+            <div className="h-8 pt-2">
+              <progress
+                className="progress progress-info w-64 bg-base-100"
+                value="10"
+                max="100"
+              ></progress>
+            </div>
+          ),
+          switchEnabled: false,
+          switchOff: false,
+          switchOnChange: () => {},
+          toolTip: "Turn off VPN",
+        };
       case "Accepted":
         return {
           displayShield: <BsShieldSlash size="4em" />,

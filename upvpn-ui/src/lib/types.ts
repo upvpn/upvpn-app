@@ -8,9 +8,25 @@ export interface Location {
     state?: string;
     state_code?: string;
     estimate?: number;
+    // of a location from the API; a dedicated server has none
+    price?: Price | null;
+    is_default?: boolean;
+}
+
+// standard: covered by yearly plan, otherwise billed from pay as you go balance
+// premium: always billed from pay as you go balance
+export type LocationTier = "free" | "standard" | "premium";
+
+// in cents
+export interface Price {
+    per_gb: number;
+    per_hour: number;
+    tier: LocationTier;
 }
 
 export type VpnStatus =
+    // asked for, and the backend has not answered yet
+    | { type: "Requesting"; payload: Location }
     | { type: "Accepted"; payload: Location }
     | { type: "ServerCreated"; payload: Location }
     | { type: "ServerRunning"; payload: Location }
@@ -46,7 +62,11 @@ export interface AccountInfo {
 
 export type UserPlan =
     | { type: "PayAsYouGo"; content: { balance: number } }
-    | { type: "AnnualSubscription" };
+    // balance of a yearly plan pays for premium locations
+    | {
+        type: "AnnualSubscription";
+        content?: { balance: number; startedAt?: string | null } | null;
+    };
 
 export type PurchasePlan =
     | { type: "PayAsYouGo"; content: number }
