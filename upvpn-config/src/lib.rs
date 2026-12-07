@@ -70,8 +70,7 @@ pub fn config() -> &'static Config {
 pub struct Config {
     config_dir: PathBuf,
     log_dir: PathBuf,
-    // todo: non string types for grpc and rest api?
-    grpc_api_host_port: String,
+    /// base url of the server's REST API
     rest_api_host_port: String,
     socket_path: PathBuf,
     daemon_log_filename: String,
@@ -85,11 +84,11 @@ impl Default for Config {
         Self {
             config_dir: CONFIG_DIR.get().unwrap().into(),
             log_dir: LOG_DIR.get().unwrap().into(),
-            grpc_api_host_port: "grpcs://api.upvpn.app:44444".into(),
             rest_api_host_port: "https://upvpn.app".into(),
             socket_path: SOCKET_PATH.get().unwrap().into(),
             daemon_log_filename: "upvpn-daemon.log".into(),
-            // IP of api.upvpn.app
+            // The API is let through the firewall at the address its host resolves to; this
+            // one is used only until the host is resolved for the first time.
             allowed_endpoint_ipv4: IpAddr::V4(Ipv4Addr::new(168, 220, 80, 137)),
             license_file_path: None,
             google_client_id: Some(
@@ -106,10 +105,6 @@ impl Config {
 
     pub fn db_url(&self) -> String {
         format!("sqlite://{}/upvpn.db?mode=rwc", self.db_dir().display())
-    }
-
-    pub fn grpc_api_host_port(&self) -> &str {
-        &self.grpc_api_host_port
     }
 
     pub fn rest_api_host_port(&self) -> &str {

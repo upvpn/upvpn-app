@@ -41,11 +41,11 @@ Alternatively, visit [Github Releases](https://github.com/upvpn/upvpn-app/releas
 | upvpn-cli | Code for `upvpn` cli. |
 | upvpn-config | Configuration read from env vars, `upvpn.conf.toml` are merged at runtime in `upvpn-config` and is source of runtime configuration for `upvpn-cli`, `upvpn-daemon`, and `upvpn-ui`. |
 | upvpn-controller | Defines GRPC protobuf for APIs exposed by `upvpn-daemon` to be consumed by `upvpn-cli` and `upvpn-ui`. |
-| upvpn-daemon | Daemon is responsible for orchestrating a VPN session. It takes input from upvpn-cli or upvpn-ui via GRPC (defined in `upvpn-controller`) and make calls to backend server via separate GRPC (defined in `upvpn-server`). When backend informs that a server is ready daemon configures network tunnel, see [NetworkDependency.md](./NetworkDependency.md) for more info. |
+| upvpn-daemon | Daemon is responsible for orchestrating a VPN session. It takes input from upvpn-cli or upvpn-ui via GRPC (defined in `upvpn-controller`) and makes calls to the backend server over its REST API (client in `upvpn-server`). When backend informs that a server is ready daemon configures network tunnel, see [NetworkDependency.md](./NetworkDependency.md) for more info. |
 | upvpn-entity | Defines data models used by upvpn-daemon to persist data on disk in sqlite database. |
 | upvpn-migration | Defines database migration from which `upvpn-entity` is generated. |
 | upvpn-packages| Contains resources to package binaries for distribution on macOS (pkg), Linux (rpm & deb), and Windows (msi). |
-|upvpn-server| Contains GRPC protobuf definitions and code for communication with backend server. |
+|upvpn-server| REST client for communication with the backend server, over TLS 1.3 with post-quantum key exchange (rustls). |
 | upvpn-types | Defines common Rust types for data types used in various crates. These are also used to generate Typescript types for upvpn-ui for seamless serialization and deserialization across language boundaries. |
 |upvpn-ui| A Tauri based desktop app. GPRC communication with daemon is done in Rust. Typescript code interact with Rust code via Tauri commands. |
 
