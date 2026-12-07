@@ -1,7 +1,10 @@
 use daemon::Daemon;
 use shutdown::ShutdownManager;
 use talpid_core::tunnel_state_machine;
-use talpid_types::net::{AllowedEndpoint, Endpoint};
+use talpid_core::tunnel_state_machine::LockdownMode;
+use talpid_dns::DnsConfig;
+use talpid_routing::RouteManagerHandle;
+use talpid_types::net::{AllowedClients, AllowedEndpoint, Endpoint};
 use tokio::sync::oneshot;
 
 pub mod account_storage;
@@ -79,11 +82,10 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
         .await
         .map_err(|e| format!("failed to start device handler: {e:#?}"))?;
 
+    // The daemon is no longer put in the upvpn-exclusion group: the firewall lets the
+    // traffic of root to the allowed endpoint through, and the daemon runs as root.
     #[cfg(target_os = "macos")]
-    let exclusion_gid = {
-        macos::bump_filehandle_limit();
-        macos::set_exclusion_gid().map_err(|e| format!("failed to set exclusion gid: {e}"))?
-    };
+    macos::bump_filehandle_limit();
 
     let config = config();
     let daemon_command_channel = DaemonCommandChannel::new();
@@ -126,7 +128,7 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
         while !offline_watcher_shutdown.is_shutdown() {
             tokio::select! {
                 Some(offline) = offline_state_rx.next() => {
-                    tracing::info!("Is offline {offline}");
+                    tracing::info!("Connectivity: {offline:?}");
                 },
                 _  = offline_watcher_shutdown.recv() => {
                     tracing::info!("shutting down offline watcher");
@@ -137,9 +139,6 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
     });
 
     let tunnel_parameters_generator = ParameterGenerator::new(db);
-
-    #[cfg(windows)]
-    let exclude_paths = vec![];
 
     #[cfg(target_os = "windows")]
     let (_volume_update_tx, volume_update_rx) = futures::channel::mpsc::unbounded();
@@ -167,31 +166,45 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
     #[cfg(windows)]
     tracing::info!("Resource dir: {}", resource_dir.display());
 
+    let route_manager = RouteManagerHandle::spawn(
+        #[cfg(target_os = "linux")]
+        upvpn_types::TUNNEL_FWMARK,
+        #[cfg(target_os = "linux")]
+        upvpn_types::TUNNEL_TABLE_ID,
+    )
+    .await
+    .map_err(|e| {
+        print_error(&e);
+        e.to_string()
+    })?;
+
     let tunnel_state_machine_handle = tunnel_state_machine::spawn(
         tunnel_state_machine::InitialTunnelState {
             allow_lan: true,
-            block_when_disconnected: false,
-            dns_servers: Some(vec!["1.1.1.1".parse().unwrap()]),
+            lockdown_mode: LockdownMode::no(),
+            // the resolver used in the tunnel
+            dns_config: DnsConfig::from_addresses(&["1.1.1.1".parse().unwrap()], &[]),
             allowed_endpoint,
             reset_firewall: true,
-            #[cfg(windows)]
-            exclude_paths,
+            // no split tunneling
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            exclude_paths: vec![],
         },
         tunnel_parameters_generator,
         Some(config.log_dir().into()),
         resource_dir,
         DaemonEventSender::from(daemon_command_channel.sender()),
         offline_state_tx,
+        route_manager,
         #[cfg(target_os = "windows")]
         volume_update_rx,
-        #[cfg(target_os = "macos")]
-        exclusion_gid,
-        #[cfg(target_os = "android")]
-        None,
         #[cfg(target_os = "linux")]
         tunnel_state_machine::LinuxNetworkingIdentifiers {
             fwmark: upvpn_types::TUNNEL_FWMARK,
             table_id: upvpn_types::TUNNEL_TABLE_ID,
+            // no split tunneling
+            excluded_cgroup2: None,
+            net_cls: None,
         },
     )
     .await

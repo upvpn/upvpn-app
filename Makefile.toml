@@ -4,7 +4,7 @@ PWD = {script = ["pwd"]}
 REPO_ROOT = "${PWD}"
 BUILDER_TAG = {script = ["cat upvpn-packages/tag.txt"] }
 UPSTREAM_REPO = "git@github.com:upvpn/mullvadvpn-app.git"
-UPSTREAM_REV = "2023.3.upvpn"
+UPSTREAM_REV = "2026.6"
 UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
 RUSTUP_HOST = { script = ["rustup show | rg host | awk '{print $3}'"] }
 APP_VERSION = { script = ["grep version upvpn-packages/Cargo.toml | cut -d '\"' -f2"]}
@@ -21,19 +21,19 @@ args = ["build", "--release", "--target", "${TARGET}"]
 workspace = false
 command = "cargo"
 args = ["deb", "-p", "upvpn-packages", "--target", "${TARGET}", "${STRIP}", "${@}"]
-dependencies = ["oss", "ui", "wglib"]
+dependencies = ["oss", "ui"]
 
 [tasks.rpm]
 workspace = false
 command = "cargo"
 args = ["generate-rpm", "-p", "upvpn-packages", "--target", "${TARGET}", "${@}"]
-dependencies = ["oss", "ui", "wglib", "release-build", "strip"]
+dependencies = ["oss", "ui", "release-build", "strip"]
 
 [tasks.rpm-no-build]
 workspace = false
 command = "cargo"
 args = ["generate-rpm", "-p", "upvpn-packages", "--target", "${TARGET}", "${@}"]
-dependencies = ["ui", "wglib", "strip"]
+dependencies = ["ui", "strip"]
 
 [tasks.strip]
 workspace = false
@@ -71,7 +71,7 @@ cp ${tempdir}/macos/upvpn-${APP_VERSION}.pkg target/pkg/upvpn-${APP_VERSION}-${A
 echo "Output: target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg"
 rm -r ${tempdir}
 '''
-dependencies = ["oss", "ui", "wglib", "release-build"]
+dependencies = ["oss", "ui", "release-build"]
 
 [tasks.setupupstream]
 workspace = false
@@ -90,17 +90,6 @@ git fetch --all --tags
 git checkout ${UPSTREAM_REV}
 '''
 
-[tasks.wglib]
-workspace = false
-script_runner = "sh"
-script = '''
-#!/usr/bin/env bash
-cd ${UPSTREAM_REPO_PATH}
-./wireguard/build-wireguard-go.sh "${TARGET}"
-cp -r ${UPSTREAM_REPO_PATH}/build ${REPO_ROOT}
-'''
-dependencies = ["cargo-config", "setupupstream"]
-
 [tasks.winfw]
 workspace = false
 script_runner = "sh"
@@ -115,7 +104,7 @@ cp -r ${UPSTREAM_REPO_PATH}/windows/winfw/bin/x64-Release/ ${output_dir}
 
 [tasks.windows]
 workspace = false
-dependencies = ["oss", "cargo-config", "setupupstream", "wglib", "ui", "winfw", "release-build"]
+dependencies = ["oss", "cargo-config", "setupupstream", "ui", "winfw", "release-build"]
 
 [tasks.windows-sign]
 workspace = false
@@ -127,7 +116,6 @@ set -eu
     target/${TARGET}/release/upvpn.exe \
     target/${TARGET}/release/upvpn-ui.exe \
     target/${TARGET}/release/upvpn-daemon.exe \
-    build/lib/${TARGET}/libwg.dll \
     windows/${TARGET}/X64-Release/winfw.dll
 '''
 

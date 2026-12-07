@@ -105,13 +105,6 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
           Source="../../windows/x86_64-pc-windows-msvc/X64-Release/winfw.dll" />
       </Component>
 
-      <Component Id="libwg.dll" Guid="{DEC46A34-0E25-46F2-9A7E-D6F7610BA48A}">
-        <File
-          Id="libwg.dll"
-          KeyPath="yes"
-          Source="../../build/lib/x86_64-pc-windows-msvc/libwg.dll" />
-      </Component>
-
       <Component Id="wintun.dll" Guid="{30A536F9-2487-400B-82F9-A90E5E564710}">
         <File
           Id="wintun.dll"

@@ -196,7 +196,9 @@ impl Display for DaemonEvent {
             DaemonEvent::Shutdown => "Shutdown".into(),
             DaemonEvent::VpnSessionStatus(status) => format!("VpnSessionStatus: {status}"),
             DaemonEvent::TunnelStateTransition(transition) => match transition {
-                TunnelStateTransition::Disconnected => "TunnelStateTransition: Disconnected".into(),
+                TunnelStateTransition::Disconnected { .. } => {
+                    "TunnelStateTransition: Disconnected".into()
+                }
                 TunnelStateTransition::Connecting(endpoint) => {
                     format!("TunnelStateTransition: {endpoint}")
                 }

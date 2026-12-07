@@ -29,9 +29,13 @@ upvpn-entity = {path = "../upvpn-entity"}
 upvpn-migration = {path = "../upvpn-migration"}
 sea-orm = { version = "0.11.2", features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
 chrono = "0.4.31"
-talpid-core = {git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", rev = "2023.3.upvpn"}
-talpid-types = {git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", rev = "2023.3.upvpn"}
-talpid-platform-metadata = {git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", rev = "2023.3.upvpn"}
+# The fork of mullvadvpn-app, at the upstream release: its Linux interface is still named
+# wg0-mullvad, to be renamed to upvpn in the fork later
+talpid-core = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.6" }
+talpid-dns = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.6" }
+talpid-routing = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.6" }
+talpid-types = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.6" }
+talpid-platform-metadata = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.6" }
 futures-channel = "0.3.28"
 uuid = { version = "1.3.1", features = ["v4", "serde"] }
 libc = "0.2"
