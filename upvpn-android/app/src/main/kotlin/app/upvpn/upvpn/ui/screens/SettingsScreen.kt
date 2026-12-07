@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
@@ -45,6 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -52,6 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.upvpn.upvpn.BuildConfig
+import app.upvpn.upvpn.R
 import app.upvpn.upvpn.ui.VPNScreen
 import app.upvpn.upvpn.ui.state.SignOutState
 
@@ -109,8 +117,10 @@ fun SettingsScreen(
                 modifier = Modifier.weight(1f)
             ) {
                 item {
+                    AccountHeader(signedInEmail)
+                }
+                item {
                     AccountCard(
-                        signedInEmail,
                         isVpnSessionActivityInProgress,
                         signOutState,
                         onSignOutClick,
@@ -171,18 +181,44 @@ fun AboutCard() {
 }
 
 @Composable
+fun AccountHeader(signedInEmail: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+    ) {
+        // brand colors, same as Logo
+        Icon(
+            painterResource(R.drawable.upvpn),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier
+                .size(72.dp)
+                .background(color = Color.Black, shape = CircleShape)
+                // keeps the black circle visible on dark background
+                .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        )
+        SelectionContainer {
+            Text(
+                text = signedInEmail,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+            )
+        }
+    }
+}
+
+@Composable
 fun AccountCard(
-    signedInEmail: String,
     isVpnSessionActivityInProgress: Boolean,
     signOutState: SignOutState,
     onSignOutClick: () -> Unit,
     navigateTo: (VPNScreen) -> Unit,
 ) {
-    Text(
-        text = "PROFILE",
-        style = MaterialTheme.typography.labelMedium,
-        modifier = Modifier.padding(15.dp, 4.dp)
-    )
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -192,11 +228,6 @@ fun AccountCard(
             modifier = Modifier
                 .fillMaxWidth()
         ) {
-            Text(
-                text = signedInEmail,
-                modifier = Modifier.padding(vertical = 10.dp, horizontal = 15.dp)
-            )
-            HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.45f))
             Row(horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier

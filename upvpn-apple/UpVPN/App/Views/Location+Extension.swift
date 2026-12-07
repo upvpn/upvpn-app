@@ -14,6 +14,11 @@ extension Location {
     static let COLD_COLOR = Color(red: 56/255.0, green: 189/255.0, blue: 248/255.0, opacity: 1)
 
     func warmOrColdColor() -> Color {
+        // a dedicated server is always running
+        if self.isDedicated {
+            return Self.WARM_COLOR
+        }
+
         if let estimate = self.estimate, estimate <= 10 {
            return Self.WARM_COLOR
         }

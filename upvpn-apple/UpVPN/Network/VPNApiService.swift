@@ -15,11 +15,17 @@ protocol VPNApiService {
 
     func getLocations() async -> Result<[Location], ApiError>
 
+    func getDedicatedServers() async -> Result<[DedicatedServer], ApiError>
+    func getDedicatedCatalog() async -> Result<[DedicatedOffering], ApiError>
+    func getDedicatedServerDetail(code: String) async -> Result<DedicatedServerDetail, ApiError>
+    func createDedicatedStoreOrder(request: DedicatedStoreOrderRequest) async -> Result<DedicatedStoreOrder, ApiError>
+
     func newVpnSession(request: NewSession) async -> Result<Accepted, ApiError>
 
     func getVpnSessionStatus(request: VpnSessionStatusRequest) async -> Result<VpnSessionStatus, ApiError>
 
     func endVpnSession(request: EndSessionApi) async -> Result<Ended, ApiError>
+    func endVpnSessionOnce(request: EndSessionApi) async -> Result<Ended, ApiError>
 
     func requestCode(onlyEmail: OnlyEmail) async -> Result<(), ApiError>
 
@@ -89,9 +95,36 @@ class DefaultVpnApiService: VPNApiService, PlanApiService {
             .mapError(mapClientError)
         return result.map { $0.locations }
     }
+
+    func getDedicatedServers() async -> Result<[DedicatedServer], ApiError> {
+        let result: Result<DedicatedServers, ApiError> = await self.client.request("v1/dedicated-servers")
+            .mapError(mapClientError)
+        return result.map { $0.servers }
+    }
+
+    func getDedicatedCatalog() async -> Result<[DedicatedOffering], ApiError> {
+        let result: Result<DedicatedCatalog, ApiError> = await self.client.request(
+            "v1/dedicated-servers/store-catalog?store=\(DedicatedStore.appStore)")
+            .mapError(mapClientError)
+        return result.map { $0.offerings }
+    }
+
+    func getDedicatedServerDetail(code: String) async -> Result<DedicatedServerDetail, ApiError> {
+        return await self.client.request("v1/dedicated-servers/\(code)?store=\(DedicatedStore.appStore)")
+            .mapError(mapClientError)
+    }
+
+    func createDedicatedStoreOrder(request: DedicatedStoreOrderRequest) async -> Result<DedicatedStoreOrder, ApiError> {
+        return await self.client.request("v1/dedicated-servers/store-orders", method: .post,
+                                         body: encodeToData(request))
+            .mapError(mapClientError)
+    }
     
     func newVpnSession(request: NewSession) async -> Result<Accepted, ApiError> {
-        return await self.client.request("v1/new-vpn-session", method: .post, body: encodeToData(request))
+        // retried when no answer came (a timeout, a dropped connection): the server answers a
+        // request id it already accepted with the same session, so asking again is safe
+        return await self.client.request("v2/new-vpn-session", method: .post, body: encodeToData(request),
+                                         options: RequestOptions(maxRetries: 1, retryDelay: 0.5))
             .mapError(mapClientError)
     }
     
@@ -103,6 +136,13 @@ class DefaultVpnApiService: VPNApiService, PlanApiService {
     func endVpnSession(request: EndSessionApi) async -> Result<Ended, ApiError> {
         return await self.client.request("v1/end-vpn-session", method: .post, body: encodeToData(request),
                                          options: RequestOptions(maxRetries: 3, retryDelay: 0.2))
+            .mapError(mapClientError)
+    }
+
+    // asked once: for the caller that must not wait long and tries again another time
+    func endVpnSessionOnce(request: EndSessionApi) async -> Result<Ended, ApiError> {
+        return await self.client.request("v1/end-vpn-session", method: .post, body: encodeToData(request),
+                                         options: RequestOptions(maxRetries: 0, retryDelay: 0.2))
             .mapError(mapClientError)
     }
 

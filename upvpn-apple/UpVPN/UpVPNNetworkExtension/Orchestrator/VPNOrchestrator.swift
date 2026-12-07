@@ -310,7 +310,12 @@ actor VPNOrchestrator {
             return
         }
 
-        os_log("%{public}@", "new status from server: \(newStatus)")
+        // serverReady carries the session's preshared key: never written to the log
+        if case .serverReady = newStatus {
+            os_log("new status from server: serverReady")
+        } else {
+            os_log("%{public}@", "new status from server: \(newStatus)")
+        }
 
         if case .failed = newStatus {
             os_log("vpn session failed")

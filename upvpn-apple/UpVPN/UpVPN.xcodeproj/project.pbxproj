@@ -360,6 +360,18 @@
 		A3FABF992C6B4C3B004753D1 /* PurchaseButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FABF972C6B4C3B004753D1 /* PurchaseButton.swift */; };
 		A3FABF9C2C6B4F02004753D1 /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FABF9B2C6B4F02004753D1 /* PlanView.swift */; };
 		A3FABF9D2C6B4F02004753D1 /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FABF9B2C6B4F02004753D1 /* PlanView.swift */; };
+		A3DED1012F00000000000001 /* DedicatedServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000001 /* DedicatedServer.swift */; };
+		A3DED1012F00000000000002 /* DedicatedServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000001 /* DedicatedServer.swift */; };
+		A3DED1012F00000000000003 /* DedicatedServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000001 /* DedicatedServer.swift */; };
+		A3DED1012F00000000000004 /* DedicatedServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000001 /* DedicatedServer.swift */; };
+		A3DED1012F00000000000005 /* DedicatedServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000001 /* DedicatedServer.swift */; };
+		A3DED1012F00000000000006 /* DedicatedServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000001 /* DedicatedServer.swift */; };
+		A3DED1022F00000000000001 /* DedicatedServerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000002 /* DedicatedServerView.swift */; };
+		A3DED1022F00000000000002 /* DedicatedServerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000002 /* DedicatedServerView.swift */; };
+		A3DED1022F00000000000003 /* DedicatedServerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000002 /* DedicatedServerView.swift */; };
+		A3DED1032F00000000000001 /* DedicatedStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000003 /* DedicatedStoreView.swift */; };
+		A3DED1032F00000000000002 /* DedicatedStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000003 /* DedicatedStoreView.swift */; };
+		A3DED1032F00000000000003 /* DedicatedStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3DED1002F00000000000003 /* DedicatedStoreView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -574,6 +586,9 @@
 		A3FABF942C6B3E3B004753D1 /* YearlyPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearlyPlanView.swift; sourceTree = "<group>"; };
 		A3FABF972C6B4C3B004753D1 /* PurchaseButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseButton.swift; sourceTree = "<group>"; };
 		A3FABF9B2C6B4F02004753D1 /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
+		A3DED1002F00000000000001 /* DedicatedServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DedicatedServer.swift; sourceTree = "<group>"; };
+		A3DED1002F00000000000002 /* DedicatedServerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DedicatedServerView.swift; sourceTree = "<group>"; };
+		A3DED1002F00000000000003 /* DedicatedStoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DedicatedStoreView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -684,6 +699,7 @@
 			children = (
 				A3422DBB2C2E448E00A3D867 /* TunnelViewModel.swift */,
 				A3422DC72C3562B700A3D867 /* Location.swift */,
+				A3DED1002F00000000000001 /* DedicatedServer.swift */,
 				A33336C82C479D9F004D8C8E /* Device.swift */,
 				A391D9932C493A820008D23F /* UserCredentials.swift */,
 				A391D99B2C4954A00008D23F /* AuthViewModel.swift */,
@@ -848,6 +864,8 @@
 				A36566042C54613A00C2E748 /* WelcomeView.swift */,
 				A36566072C556EFE00C2E748 /* HomeView.swift */,
 				A36566502C56E75600C2E748 /* LocationView.swift */,
+				A3DED1002F00000000000002 /* DedicatedServerView.swift */,
+				A3DED1002F00000000000003 /* DedicatedStoreView.swift */,
 				A365660A2C556FF500C2E748 /* LocationsView.swift */,
 				A3A21D8A2C87362E00600C2C /* LocationsMapView.swift */,
 				A365660D2C55700200C2E748 /* SettingsView.swift */,
@@ -1402,6 +1420,7 @@
 				A379AAEA2C950D7400BC55AA /* RuntimeConfigurationView.swift in Sources */,
 				A379AB012C950F2B00BC55AA /* SignOutView.swift in Sources */,
 				A361CA702C94E62700EB2CA3 /* VPNApiService.swift in Sources */,
+				A3DED1012F00000000000001 /* DedicatedServer.swift in Sources */,
 				A361CA712C94E62700EB2CA3 /* TunnelManager.swift in Sources */,
 				A379AAE42C950BFA00BC55AA /* UIUtils.swift in Sources */,
 				A379AB082C950F4C00BC55AA /* PurchaseButton.swift in Sources */,
@@ -1421,6 +1440,8 @@
 				A361CA6B2C94E5E400EB2CA3 /* AuthViewModel.swift in Sources */,
 				A361CA802C94E8E200EB2CA3 /* InterfaceConfiguration+Device.swift in Sources */,
 				A361CA6C2C94E5E400EB2CA3 /* LocationViewModel.swift in Sources */,
+				A3DED1022F00000000000001 /* DedicatedServerView.swift in Sources */,
+				A3DED1032F00000000000001 /* DedicatedStoreView.swift in Sources */,
 				A361CA6D2C94E5E400EB2CA3 /* PlanViewModel.swift in Sources */,
 				A33E306B2C96C660001C0E89 /* StatsCard.swift in Sources */,
 				A379AAF92C950EF100BC55AA /* ElapsedTimeView.swift in Sources */,
@@ -1454,6 +1475,7 @@
 				A3422DD32C387A0600A3D867 /* Response.swift in Sources */,
 				A323FAEE2C5842A700CF9D84 /* FlagImage.swift in Sources */,
 				A3422E002C3F802300A3D867 /* VPNApiService.swift in Sources */,
+				A3DED1012F00000000000002 /* DedicatedServer.swift in Sources */,
 				A365660E2C55700200C2E748 /* SettingsView.swift in Sources */,
 				A365664E2C56C67500C2E748 /* RecentLocationsCard.swift in Sources */,
 				A3B962B02F6004D5004A225D /* GoogleSignInManager.swift in Sources */,
@@ -1473,6 +1495,8 @@
 				A36565FF2C545F8F00C2E748 /* MainView.swift in Sources */,
 				A3E352DA2C2E30B6008D0E30 /* TunnelManager.swift in Sources */,
 				A3A7637B2C5225E00088D5F5 /* LocationViewModel.swift in Sources */,
+				A3DED1022F00000000000002 /* DedicatedServerView.swift in Sources */,
+				A3DED1032F00000000000002 /* DedicatedStoreView.swift in Sources */,
 				A3A9F1072C708F6700AF1490 /* InterfaceConfiguration+Device.swift in Sources */,
 				A350DEDB2C25141200BA1BA6 /* ContentView.swift in Sources */,
 				A36565FB2C52E87300C2E748 /* String+ArrayConversion.swift in Sources */,
@@ -1538,6 +1562,7 @@
 				A3422DD42C387A0600A3D867 /* Response.swift in Sources */,
 				A323FAEF2C5842A700CF9D84 /* FlagImage.swift in Sources */,
 				A3422E012C3F802300A3D867 /* VPNApiService.swift in Sources */,
+				A3DED1012F00000000000003 /* DedicatedServer.swift in Sources */,
 				A365660F2C55700200C2E748 /* SettingsView.swift in Sources */,
 				A365664F2C56C67500C2E748 /* RecentLocationsCard.swift in Sources */,
 				A33336CF2C47A158004D8C8E /* StoreKeys.swift in Sources */,
@@ -1560,6 +1585,8 @@
 				A36566002C545F8F00C2E748 /* MainView.swift in Sources */,
 				A3E352DB2C2E30B6008D0E30 /* TunnelManager.swift in Sources */,
 				A3A7637C2C5225E00088D5F5 /* LocationViewModel.swift in Sources */,
+				A3DED1022F00000000000003 /* DedicatedServerView.swift in Sources */,
+				A3DED1032F00000000000003 /* DedicatedStoreView.swift in Sources */,
 				A3A9F1082C708F6700AF1490 /* InterfaceConfiguration+Device.swift in Sources */,
 				A3AA4B232C257CA2001135FD /* UpVPNApp.swift in Sources */,
 				A36565FC2C52E87300C2E748 /* String+ArrayConversion.swift in Sources */,
@@ -1633,6 +1660,7 @@
 				A33336C62C479C0E004D8C8E /* DeviceStore.swift in Sources */,
 				A3422E0B2C3F8ADF00A3D867 /* VPNSessionWatcher.swift in Sources */,
 				A3422E022C3F802300A3D867 /* VPNApiService.swift in Sources */,
+				A3DED1012F00000000000004 /* DedicatedServer.swift in Sources */,
 				A33336B82C463394004D8C8E /* FileManager+Extension.swift in Sources */,
 				A3422DF82C3F7F2100A3D867 /* Client.swift in Sources */,
 				A3A763672C509C0E0088D5F5 /* TunnelConfigurationExtension.swift in Sources */,
@@ -1672,6 +1700,7 @@
 				A33336C72C479C0E004D8C8E /* DeviceStore.swift in Sources */,
 				A3422E0C2C3F8ADF00A3D867 /* VPNSessionWatcher.swift in Sources */,
 				A3422E032C3F802300A3D867 /* VPNApiService.swift in Sources */,
+				A3DED1012F00000000000005 /* DedicatedServer.swift in Sources */,
 				A33336B92C463394004D8C8E /* FileManager+Extension.swift in Sources */,
 				A3422DF92C3F7F2100A3D867 /* Client.swift in Sources */,
 				A3A763682C509C0E0088D5F5 /* TunnelConfigurationExtension.swift in Sources */,
@@ -1706,6 +1735,7 @@
 				A361CA542C94D04A00EB2CA3 /* InterfaceConfiguration+Device.swift in Sources */,
 				A361CA552C94D04A00EB2CA3 /* Client.swift in Sources */,
 				A361CA562C94D04A00EB2CA3 /* VPNApiService.swift in Sources */,
+				A3DED1012F00000000000006 /* DedicatedServer.swift in Sources */,
 				A361CA572C94D04A00EB2CA3 /* PacketTunnelProvider.swift in Sources */,
 				A361CA582C94D04A00EB2CA3 /* VPNSessionWatcher.swift in Sources */,
 				A361CA592C94D04A00EB2CA3 /* VPNSessionRepository.swift in Sources */,

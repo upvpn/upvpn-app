@@ -51,6 +51,9 @@ struct RuntimeConfigurationView: View {
             ForEach(tc?.peers ?? [], id: \.publicKey) { peer in
                 Section("Peer") {
                     KeyValueView(key: "Public key", value: peer.publicKey.base64Key)
+                    if peer.preSharedKey != nil {
+                        KeyValueView(key: "Preshared key", value: "enabled")
+                    }
                     KeyValueView(key: "Endpoint", value: peer.endpoint?.stringRepresentation ?? "-")
                     KeyValueView(key: "Allowed IPs", value: peer.allowedIPs
                         .map({ ip in ip.stringRepresentation})

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +61,7 @@ import app.upvpn.upvpn.model.random
 import app.upvpn.upvpn.service.client.WgConfigKV
 import app.upvpn.upvpn.ui.VPNScreen
 import app.upvpn.upvpn.ui.components.AllLocations
+import app.upvpn.upvpn.ui.components.DedicatedServerChip
 import app.upvpn.upvpn.ui.components.LocationComponent
 import app.upvpn.upvpn.ui.components.LocationSelector
 import app.upvpn.upvpn.ui.components.Logo
@@ -641,56 +643,89 @@ fun HomeCard(
             .widthIn(400.dp, 600.dp)
             .fillMaxSize()
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        // a session in progress is shown from its own (local) location information,
+        // which stays right even when the API no longer lists that location
+        val homeLocation = vpnUiState.getLocation() ?: selectedLocation
+
+        // The chip of a dedicated server lies over the bottom of the card, which leaves
+        // everything else exactly where it is without one. Only a card too short to have
+        // that room under the switch gives the chip a row of its own instead.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val chipOverCard = maxHeight >= HOME_CARD_CHIP_OVERLAY_MIN_HEIGHT
+        val chipModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxSize()
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) {
-                Icon(
-                    painter = painterResource(id = vpnUiState.shieldResourceId()),
-                    contentDescription = "Shield",
-                    modifier = Modifier
-                        .fillMaxHeight(0.3f)
-                        .aspectRatio(1f)
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = vpnUiState.shieldResourceId()),
+                        contentDescription = "Shield",
+                        modifier = Modifier
+                            .fillMaxHeight(0.3f)
+                            .aspectRatio(1f)
+                    )
 
-                when (vpnUiState) {
-                    is VpnUiState.Connected -> {}
-                    else ->
-                        SuggestionChip(
-                            onClick = { },
-                            label = {
-                                Text(
-                                    text = vpnUiState.vpnDisplayText(),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            },
-                            shape = RoundedCornerShape(15.dp),
-                            modifier = Modifier
-                                .fillMaxHeight(0.1f)
-                        )
+                    when (vpnUiState) {
+                        is VpnUiState.Connected -> {}
+                        else ->
+                            SuggestionChip(
+                                onClick = { },
+                                label = {
+                                    Text(
+                                        text = vpnUiState.vpnDisplayText(),
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                },
+                                shape = RoundedCornerShape(15.dp),
+                                modifier = Modifier
+                                    .fillMaxHeight(0.1f)
+                            )
+                    }
+
+                    HomeCardDivider(vpnUiState)
+                    LocationSelector(
+                        selectedLocation = homeLocation,
+                        vpnUiState = vpnUiState,
+                        onLocationSelectorClick = onLocationSelectorClick,
+                    )
+                    Switch(
+                        enabled = isSwitchEnabled,
+                        checked = vpnUiState.switchChecked(),
+                        onCheckedChange = onCheckedChange
+                    )
                 }
-
-                HomeCardDivider(vpnUiState)
-                // a session in progress is shown from its own (local) location information,
-                // which stays right even when the API no longer lists that location
-                LocationSelector(
-                    selectedLocation = vpnUiState.getLocation() ?: selectedLocation,
-                    vpnUiState = vpnUiState,
-                    onLocationSelectorClick = onLocationSelectorClick,
-                )
-                Switch(
-                    enabled = isSwitchEnabled,
-                    checked = vpnUiState.switchChecked(),
-                    onCheckedChange = onCheckedChange
+            }
+            if (chipOverCard.not()) {
+                homeLocation?.dedicatedName?.let {
+                    DedicatedServerChip(name = it, modifier = chipModifier)
+                }
+            }
+        }
+        if (chipOverCard) {
+            homeLocation?.dedicatedName?.let {
+                DedicatedServerChip(
+                    name = it,
+                    modifier = chipModifier.align(Alignment.BottomCenter)
                 )
             }
         }
+        }
     }
 }
+
+// The content of the card takes about 0.4 of its height plus 160dp, centered: from this
+// height on, what is left under the switch holds the chip with space to spare.
+private val HOME_CARD_CHIP_OVERLAY_MIN_HEIGHT = 440.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

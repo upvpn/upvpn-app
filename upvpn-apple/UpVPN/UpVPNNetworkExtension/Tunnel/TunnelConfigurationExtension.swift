@@ -15,6 +15,9 @@ extension TunnelConfiguration {
         peer.endpoint = Endpoint(from: serverReady.ipv4Endpoint)
         peer.allowedIPs = [IPAddressRange(from: "0.0.0.0/0")!, IPAddressRange(from: "::/0")!]
         peer.persistentKeepAlive = 25
+        if let presharedKey = serverReady.presharedKey {
+            peer.preSharedKey = PreSharedKey(base64Key: presharedKey)
+        }
 
         return TunnelConfiguration(name: "UpVPN", interface: interface, peers: [peer])
     }

@@ -11,13 +11,20 @@ struct LocationsView: View {
 
     @EnvironmentObject private var locationViewModel: LocationViewModel
 
-    @State private var search: String = ""
+    @State private var ownSearch: String = ""
+    /// what to search for when the search field is not this view's own (the sidebar of macOS
+    /// has one field for its locations and its servers)
+    var searchText: Binding<String>? = nil
     @State private var tierFilter: LocationTierFilter = .all
 
     var showMapInToolbar: Bool = false
     /// whether to offer the tier filter in the toolbar; off on macOS while the sidebar is
     /// collapsed, since the toolbar item stays in the window toolbar without the list
     var showTierFilter: Bool = true
+
+    private var search: String {
+        searchText?.wrappedValue ?? ownSearch
+    }
 
     private var tiers: [LocationTier] {
         locationViewModel.locations.availableTiers
@@ -41,7 +48,7 @@ struct LocationsView: View {
             }
         }
         .id(locationViewModel.locationsLastUpdated)
-        .searchable(text: $search, placement: .sidebar)
+        .modifier(OwnSearchField(text: $ownSearch, isOwn: searchText == nil))
         .onChange(of: tiers) { tiers in
             // the filtered tier is gone from the list (e.g. free locations no longer offered)
             if case .tier(let tier) = tierFilter, !tiers.contains(tier) {
@@ -73,6 +80,19 @@ struct LocationsView: View {
                 }
                 #endif
             }
+        }
+    }
+}
+
+private struct OwnSearchField: ViewModifier {
+    @Binding var text: String
+    var isOwn: Bool
+
+    func body(content: Content) -> some View {
+        if isOwn {
+            content.searchable(text: $text, placement: .sidebar)
+        } else {
+            content
         }
     }
 }

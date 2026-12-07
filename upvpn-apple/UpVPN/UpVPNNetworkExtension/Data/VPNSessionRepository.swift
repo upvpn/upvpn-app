@@ -76,20 +76,35 @@ class DefaultVPNSessionRepository : VPNSessionRepository {
             }
 
             // reclaim any past sessions
-            await VPNSessionReclaimer().run(deviceUniqueId: device.uniqueId, vpnApiService: self.vpnApiService)
+            await VPNSessionReclaimer().run(deviceUniqueId: device.uniqueId, vpnApiService: self.vpnApiService, quick: true)
 
             let newSession = NewSession(requestId: requestId,
                                         deviceUniqueId: device.uniqueId,
                                         locationCode: location.code)
+            // kept before asking the server: when no answer comes back the server may still
+            // have accepted the session, and only what is kept here can end it
+            await self.vpnSessionStore.save(requestId: requestId)
+
             // make api call
-            let accepted = try await self.vpnApiService.newVpnSession(request: newSession).get()
+            let accepted: Accepted
+            switch await self.vpnApiService.newVpnSession(request: newSession) {
+            case .success(let value):
+                accepted = value
+            case .failure(let error):
+                // marked, so that whatever the server made of the request is ended by its
+                // request id: now, without holding up the failure, and if that does not get
+                // through, before the next session (the reclaimer runs first, see above)
+                await self.vpnSessionStore.markForDeletion(requestId: requestId)
+                let vpnApiService = self.vpnApiService
+                Task {
+                    await VPNSessionReclaimer().run(deviceUniqueId: device.uniqueId, vpnApiService: vpnApiService)
+                }
+                return .failure(.api(error))
+            }
 
             var interfaceConfiguration = InterfaceConfiguration(from: device)
             interfaceConfiguration.dns = [DNSServer(from: "1.1.1.1")!]
             interfaceConfiguration.mtu = 1280
-
-            // store session locally (ideally this should be saved before making api call)
-            await self.vpnSessionStore.save(requestId: requestId)
 
             // start watcher
             let request = VpnSessionStatusRequest(requestId: newSession.requestId, 
@@ -101,13 +116,9 @@ class DefaultVPNSessionRepository : VPNSessionRepository {
                                             onStatusUpdate: onStatusUpdate)
 
             return .success((accepted, interfaceConfiguration))
-        } catch let error as StoreError {
-            return .failure(.store(error))
-        } catch let error as ApiError {
-            return .failure(.api(error))
         } catch {
-            // not expected but need to make compiler happy for calling .get() on Result
-            return .failure(.other("\(error.localizedDescription)"))
+            // only reading the device throws here: a failed api call returns above
+            return .failure(.store(error))
         }
     }
     

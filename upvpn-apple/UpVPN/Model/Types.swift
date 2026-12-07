@@ -111,6 +111,7 @@ struct ServerReady : Codable {
     var publicKey: String
     var ipv4Endpoint: String // todo: native ipv4 data type
     var privateIpv4: String // todo: ip network address type
+    var presharedKey: String?
 }
 
 struct ClientConnected: Codable {

@@ -49,10 +49,18 @@ struct ContentView: View {
                 } else if case .disconnected = tunnelStatus {
                     locationViewModel.onSessionEnded()
                 }
+                if case .connected = tunnelStatus {
+                    locationViewModel.onSessionStarted()
+                }
                 if case .disconnecting = tunnelStatus,
                    tunnelViewModel.tunnelObserver.lastTunnelStatus?.isConnected() ?? false {
                     reviewManager.onDisconnectedFromConnected()
                 }
+            }
+        }
+        .onReceive(authViewModel.$signInState) { signInState in
+            if case .notSignedIn = signInState {
+                locationViewModel.clearDedicatedServers()
             }
         }
         .onReceive(authViewModel.$authDevice) { device in

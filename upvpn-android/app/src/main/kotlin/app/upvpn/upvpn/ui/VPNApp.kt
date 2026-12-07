@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.net.Uri
@@ -31,9 +32,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.window.layout.DisplayFeature
 import app.upvpn.upvpn.BuildConfig
 import app.upvpn.upvpn.model.Location
+import app.upvpn.upvpn.ui.components.DataPackBottomSheet
 import app.upvpn.upvpn.ui.components.LocationsPopup
 import app.upvpn.upvpn.ui.components.PlanBottomSheet
 import app.upvpn.upvpn.ui.components.VPNLayout
+import app.upvpn.upvpn.ui.screens.AvailableServersScreen
+import app.upvpn.upvpn.ui.screens.DedicatedServersScreen
+import app.upvpn.upvpn.ui.screens.DedicatedStoreActions
 import app.upvpn.upvpn.ui.screens.HelpScreen
 import app.upvpn.upvpn.ui.screens.HomeScreen
 import app.upvpn.upvpn.ui.screens.LocationScreen
@@ -41,18 +46,25 @@ import app.upvpn.upvpn.ui.screens.PlanScreen
 import app.upvpn.upvpn.ui.screens.SettingsScreen
 import app.upvpn.upvpn.ui.screens.SignInScreen
 import app.upvpn.upvpn.ui.screens.WebViewScreen
+import app.upvpn.upvpn.ui.state.DedicatedStoreEvent
 import app.upvpn.upvpn.ui.state.SignInState
 import app.upvpn.upvpn.ui.state.VpnUiState
 import app.upvpn.upvpn.ui.state.getLocation
 import app.upvpn.upvpn.ui.state.isVpnSessionActivityInProgress
 import app.upvpn.upvpn.ui.viewmodels.AuthViewModel
+import app.upvpn.upvpn.ui.viewmodels.BillingViewModel
 import app.upvpn.upvpn.ui.viewmodels.HomeViewModel
 import app.upvpn.upvpn.ui.viewmodels.LocationViewModel
 import app.upvpn.upvpn.ui.viewmodels.PlanViewModel
+import app.upvpn.upvpn.util.getActivityOrNull
 
 enum class VPNScreen() {
     Login,
     Home,
+    // dedicated servers of the user
+    Servers,
+    // dedicated servers for sale in the store of the app
+    AvailableServers,
     Location,
     Settings,
     Help,
@@ -115,7 +127,7 @@ fun VPNApp(
 
     val onLocationSelected: (location: Location) -> Unit = {
         if (homeUiState.value.vpnUiState.isVpnSessionActivityInProgress()) {
-            showSnackBar("To change location, end current VPN session")
+            showSnackBar("A VPN session is active. End it to select a location.")
         } else {
             locationVM.onLocationSelected(it)
         }
@@ -124,6 +136,64 @@ fun VPNApp(
     val isSelectedLocation: (location: Location) -> Boolean = {
         locationUiState.value.selectedLocation?.code == it.code
     }
+
+    // Dedicated servers are sold through Google Play, which the Amazon build is without:
+    // there the servers of the user are listed with nothing to buy.
+    val hasDedicatedStore = BuildConfig.IS_AMAZON.not()
+    val billingVM: BillingViewModel = viewModel(factory = VPNAppViewModelProvider.Factory)
+    val dedicatedStoreState = billingVM.dedicatedStoreState.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
+
+    // dedicated servers are of the signed in user
+    LaunchedEffect(key1 = userEmail) {
+        locationVM.onSignedInChange(userEmail.isNotEmpty())
+        if (userEmail.isEmpty()) {
+            billingVM.clearDedicatedStore()
+        } else if (hasDedicatedStore) {
+            // once connected, a dedicated purchase the backend missed is posted to it
+            billingVM.initializeBillingClient(context)
+        }
+    }
+
+    // a dedicated purchase reached the backend: the server (or the data) is there now
+    LaunchedEffect(key1 = dedicatedStoreState.value.event) {
+        val event = dedicatedStoreState.value.event ?: return@LaunchedEffect
+        billingVM.ackDedicatedStoreEvent()
+        locationVM.onDedicatedServersRefresh()
+        if (event == DedicatedStoreEvent.PurchaseCompleted) {
+            if (currentVPNScreen == VPNScreen.AvailableServers) {
+                navController.popBackStack(VPNScreen.Servers.name, inclusive = false)
+            }
+            showSnackBar("Purchase complete")
+        }
+    }
+
+    dedicatedStoreState.value.message?.let { message ->
+        AlertDialog(
+            onDismissRequest = { billingVM.clearDedicatedStoreMessage() },
+            title = { Text("Purchase") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { billingVM.clearDedicatedStoreMessage() }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    DataPackBottomSheet(
+        sheet = dedicatedStoreState.value.dataPackSheet,
+        isPurchasing = dedicatedStoreState.value.isPurchasing,
+        onBuy = { pack ->
+            dedicatedStoreState.value.dataPackSheet?.let {
+                billingVM.buyDataPack(context.getActivityOrNull(), it.server, pack)
+            }
+        },
+        onRetry = {
+            dedicatedStoreState.value.dataPackSheet?.let { billingVM.openDataPacks(it.server) }
+        },
+        dismiss = billingVM::closeDataPacks
+    )
 
     // handle in-app notifications
     val vpnNotifications = homeVM.vpnNotificationState.collectAsStateWithLifecycle()
@@ -317,6 +387,66 @@ fun VPNApp(
                 )
             }
         }
+        composable(route = VPNScreen.Servers.name) {
+            VPNLayout(
+                windowSize = windowSize,
+                currentVPNScreen = currentVPNScreen,
+                onNavItemPressed = { screen ->
+                    navController.navigate(screen.name)
+                },
+                modifier = modifier,
+            ) {
+                DedicatedServersScreen(
+                    uiState = locationUiState.value,
+                    onRefresh = {
+                        locationVM.onDedicatedServersRefresh()
+                        if (hasDedicatedStore) {
+                            billingVM.syncDedicatedPurchases()
+                        }
+                    },
+                    isSelectedLocation = isSelectedLocation,
+                    onLocationSelected = onLocationSelected,
+                    storeActions = if (hasDedicatedStore) {
+                        DedicatedStoreActions(
+                            browseAvailableServers = {
+                                navController.navigate(VPNScreen.AvailableServers.name)
+                            },
+                            addData = billingVM::openDataPacks,
+                            manageSubscription = {
+                                uriHandler.openUri(
+                                    "https://play.google.com/store/account/subscriptions" +
+                                            "?package=${BuildConfig.APPLICATION_ID}"
+                                )
+                            },
+                        )
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
+
+        composable(route = VPNScreen.AvailableServers.name) {
+            VPNLayout(
+                windowSize = windowSize,
+                currentVPNScreen = currentVPNScreen,
+                onNavItemPressed = { screen ->
+                    navController.navigate(screen.name)
+                },
+                modifier = modifier,
+            ) {
+                AvailableServersScreen(
+                    catalog = dedicatedStoreState.value.catalog,
+                    isPurchasing = dedicatedStoreState.value.isPurchasing,
+                    onLoad = billingVM::loadDedicatedCatalog,
+                    onBuy = { offering ->
+                        billingVM.buyDedicatedServer(context.getActivityOrNull(), offering)
+                    },
+                    navigateUp = { navController.navigateUp() },
+                )
+            }
+        }
+
         composable(route = VPNScreen.Location.name) {
             VPNLayout(
                 windowSize = windowSize,

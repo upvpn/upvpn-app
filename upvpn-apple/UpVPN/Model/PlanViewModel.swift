@@ -103,23 +103,30 @@ class PlanViewModel: ObservableObject {
     private var planRepository: PlanRepository = PlanRepository.shared
 
     var updateListenerTask: Task<Void, Error>? = nil
+    var unfinishedListenerTask: Task<Void, Error>? = nil
 
     init() {
-        updateListenerTask = listenForTransactions()
+        unfinishedListenerTask = listenForTransactions(unfinished: true)
+        updateListenerTask = listenForTransactions(unfinished: false)
         reloadProducts()
     }
 
     deinit {
         updateListenerTask?.cancel()
+        unfinishedListenerTask?.cancel()
     }
 
-    func listenForTransactions() -> Task<Void, Error> {
+    /// Every verified transaction is posted to the API, whatever its product (a plan, a
+    /// dedicated server, a data pack: the API tells them apart), and finished once accepted.
+    /// The unfinished ones are those left from an earlier run; the updates are those made
+    /// outside a purchase of this run: on another device, approved later, renewed.
+    func listenForTransactions(unfinished: Bool) -> Task<Void, Error> {
         return Task.detached { [weak self] in
-            for await result in Transaction.unfinished {
+            for await result in (unfinished ? Transaction.unfinished : Transaction.updates) {
                 do {
                     let transaction = try await self?.checkVerified(result)
                     if let transaction = transaction {
-                        try await self?.planRepository.processTransaction(environment: transaction.environmentString, 
+                        try await self?.planRepository.processTransaction(environment: transaction.environmentString,
                                                                           id: transaction.id).get()
                         await transaction.finish()
                     }

@@ -47,7 +47,10 @@ object VPNAppViewModelProvider {
         initializer {
             val application =
                 (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as VPNApplication)
-            BillingViewModel(application.container.planRepository)
+            BillingViewModel(
+                application.container.planRepository,
+                application.container.vpnRepository
+            )
         }
     }
 }

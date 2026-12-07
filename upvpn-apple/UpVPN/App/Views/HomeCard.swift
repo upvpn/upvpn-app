@@ -12,6 +12,18 @@ struct HomeCard: View {
     var start: () -> Void = {}
     var stop: () -> Void = {}
 
+    @EnvironmentObject private var locationViewModel: LocationViewModel
+
+    /// room kept under the switch for the chip of a dedicated server, and as much above the
+    /// shield to keep the card centered: on a short card the shield shrinks, the chip never
+    /// covers the switch
+    private static let chipRoom: CGFloat = 34
+
+    private var dedicatedName: String? {
+        guard let selected = locationViewModel.selected, selected.isDedicated else { return nil }
+        return selected.dedicatedName ?? ""
+    }
+
     private var isOnBinding: Binding<Bool> {
             Binding(
                 get: { self.tunnelStatus.shouldToggleBeOn() },
@@ -30,7 +42,7 @@ struct HomeCard: View {
 
     var body: some View {
         VStack {
-            Spacer()
+            Spacer(minLength: dedicatedName == nil ? 0 : Self.chipRoom)
             VStack(spacing: 15) {
 
                 Image(systemName: tunnelStatus.shieldSystemImage())
@@ -67,9 +79,16 @@ struct HomeCard: View {
                     .toggleStyle(.switch)
                     .modifier(VPNToggleEnabled(tunnelStatus: tunnelStatus))
             }
-            Spacer()
+            Spacer(minLength: dedicatedName == nil ? 0 : Self.chipRoom)
         }
         .padding(.vertical, 10)
+        .overlay(alignment: .bottom) {
+            if let name = dedicatedName {
+                DedicatedServerLabel(name: name)
+                    .padding(.horizontal)
+                    .padding(.bottom, 10)
+            }
+        }
         .modifier(CardBackground())
         .frame(maxWidth: .infinity)
     }

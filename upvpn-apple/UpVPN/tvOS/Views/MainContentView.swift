@@ -19,6 +19,10 @@ struct MainViewContent : View {
                     HomeView()
                 }
 
+                Tab(DedicatedServersView.tabTitle, systemImage: DedicatedServersView.systemImage) {
+                    DedicatedServersView()
+                }
+
                 Tab("Locations", systemImage: "location") {
                     LocationsView()
                 }

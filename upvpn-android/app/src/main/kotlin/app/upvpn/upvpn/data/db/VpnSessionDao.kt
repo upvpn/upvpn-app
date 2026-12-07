@@ -31,6 +31,9 @@ interface VpnSessionDao {
     @Query("UPDATE vpn_session set markForDeletion = 'true'")
     suspend fun markAllForDeletion()
 
+    @Query("UPDATE vpn_session set markForDeletion = 'true' where requestId = :requestId")
+    suspend fun markForDeletion(requestId: UUID)
+
     @Query("SELECT requestId from vpn_session where markForDeletion = 'true'")
     suspend fun toReclaim(): List<UUID>
 }

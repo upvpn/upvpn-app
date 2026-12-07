@@ -12,17 +12,22 @@ struct FlagImage: View {
     var countryCode: String
 
     var body: some View {
-        #if os(iOS)
-        Image(uiImage: Flag(countryCode: countryCode)!.image(style: .roundedRect))
-        #elseif os(tvOS)
-        Image(uiImage: Flag(countryCode: countryCode)!.image(style: .roundedRect))
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(minWidth: 50, maxWidth: 50)
-        #elseif os(macOS)
-        Image(nsImage: Flag(countryCode: countryCode)!.originalImage)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-        #endif
+        // no flag for a country code FlagKit does not know
+        if let flag = Flag(countryCode: countryCode) {
+            #if os(iOS)
+            Image(uiImage: flag.image(style: .roundedRect))
+            #elseif os(tvOS)
+            Image(uiImage: flag.image(style: .roundedRect))
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(minWidth: 50, maxWidth: 50)
+            #elseif os(macOS)
+            Image(nsImage: flag.originalImage)
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+            #endif
+        } else {
+            Image(systemName: "globe")
+        }
     }
 }
 

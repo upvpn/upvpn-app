@@ -24,6 +24,23 @@ struct HelpView: View {
     @State private var presentedPage: WebPage? = nil
 
     var body: some View {
+        #if os(iOS)
+        // scrolls when the screen is too short for it all (a small phone, large text); on a
+        // taller one it still fills the screen, with the last text at the bottom
+        GeometryReader { geometry in
+            ScrollView {
+                page
+                    .frame(minHeight: geometry.size.height, alignment: .top)
+            }
+        }
+        .modifier(pageModifier)
+        #else
+        page
+            .modifier(pageModifier)
+        #endif
+    }
+
+    private var page: some View {
         VStack(alignment: .leading) {
 
             Text("**What do indicators mean?**")
@@ -50,19 +67,23 @@ struct HelpView: View {
                 Text("Premium location, costs higher")
             }
 
+            Text("**Dedicated Servers**").padding(.top)
+            Divider()
+            Text(
+                """
+                A server only you use, with a static IP address. Connect to it with the UpVPN apps or the official WireGuard apps.
+
+                If its monthly data runs out, add a data pack. Added data carries over until it is used or the subscription ends.
+                """
+            )
+
             Text("**Pricing Calculator**").padding(.top)
             Divider()
             Text("[Estimate cost](https://upvpn.app/pricing-calculator/) of standard locations on pay as you go, or premium locations on any plan")
 
             Text("**Questions about product or pricing?**").padding(.top)
             Divider()
-            Text(
-                """
-                Visit [FAQ](https://upvpn.app/faq/) page
-
-                Or email us at [support@upvpn.app](mailto:support@upvpn.app) and we'll be happy to assist!
-                """
-            )
+            Text("Email us at [support@upvpn.app](mailto:support@upvpn.app) and we'll be happy to assist. You can also visit our [FAQ](https://upvpn.app/faq/) page.")
 
             Spacer()
             Text(
@@ -78,21 +99,11 @@ struct HelpView: View {
         .textSelection(.enabled)
         .padding()
         .padding()
-        .navigationTitle("Help")
         .frame(maxWidth: .infinity)
-        // web links on this page (FAQ, pricing calculator, acknowledgements) open inside the
-        // app; anything else (mailto, and the dashboard on macOS) goes to the system
-        .environment(\.openURL, OpenURLAction { url in
-            if let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-               HelpView.opensInApp(url) {
-                presentedPage = WebPage(url: url)
-                return .handled
-            }
-            return .systemAction
-        })
-        .sheet(item: $presentedPage) { page in
-            InAppBrowserView(url: page.url)
-        }
+    }
+
+    private var pageModifier: HelpPageModifier {
+        HelpPageModifier(presentedPage: $presentedPage)
     }
 
     /// Whether a web link opens inside the app. The dashboard needs sign in, and its Google
@@ -105,6 +116,28 @@ struct HelpView: View {
         #else
         return true
         #endif
+    }
+}
+
+private struct HelpPageModifier: ViewModifier {
+    @Binding var presentedPage: WebPage?
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle("Help")
+            // web links on this page (FAQ, pricing calculator, acknowledgements) open inside the
+            // app; anything else (mailto, and the dashboard on macOS) goes to the system
+            .environment(\.openURL, OpenURLAction { url in
+                if let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+                   HelpView.opensInApp(url) {
+                    presentedPage = WebPage(url: url)
+                    return .handled
+                }
+                return .systemAction
+            })
+            .sheet(item: $presentedPage) { page in
+                InAppBrowserView(url: page.url)
+            }
     }
 }
 

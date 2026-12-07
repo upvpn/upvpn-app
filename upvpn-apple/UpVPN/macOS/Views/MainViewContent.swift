@@ -7,6 +7,43 @@
 
 import SwiftUI
 
+/// The sidebar: the locations or the user's dedicated servers, as the tabs of iOS.
+struct SidebarView: View {
+    enum Content: Hashable {
+        case servers
+        case locations
+    }
+
+    /// passed on to the locations, see ``LocationsView``
+    var showTierFilter: Bool = true
+
+    @State private var content: Content = .locations
+    // one search field for both, so that it stays where it is when switching between them
+    @State private var search: String = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Show", selection: $content) {
+                Text("Locations").tag(Content.locations)
+                Text(DedicatedServersView.tabTitle).tag(Content.servers)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+
+            switch content {
+            case .servers:
+                // as the tier filter: no toolbar item while the sidebar is collapsed
+                DedicatedServersView(search: search, showCatalogInToolbar: showTierFilter)
+            case .locations:
+                LocationsView(searchText: $search, showTierFilter: showTierFilter)
+            }
+        }
+        .searchable(text: $search, placement: .sidebar)
+    }
+}
+
 @available(macOS, introduced: 12, obsoleted: 13)
 struct MainViewContent12: View {
 
@@ -16,7 +53,7 @@ struct MainViewContent12: View {
 
     var body: some View {
         NavigationView {
-            LocationsView()
+            SidebarView()
                 .frame(minWidth: 325)
 
             HStack {
@@ -82,6 +119,10 @@ struct MainViewContent12: View {
     }
 }
 
+// sidebar and inspector share one fixed width, so that the detail stays centered in the
+// window when both are open
+private let sidePaneWidth: CGFloat = 325
+
 @available(macOS 26, *)
 struct MainViewContent26: View {
     @State private var showInspector: Bool = false
@@ -92,12 +133,12 @@ struct MainViewContent26: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            LocationsView(showTierFilter: columnVisibility != .detailOnly)
+            SidebarView(showTierFilter: columnVisibility != .detailOnly)
                 .frame(maxWidth: .infinity)
                 .navigationSplitViewColumnWidth(
-                    min: 310,
-                    ideal: 325,
-                    max: .infinity
+                    min: sidePaneWidth,
+                    ideal: sidePaneWidth,
+                    max: sidePaneWidth
                 )
         } detail: {
             HomeView(onStatsTap: { showInspector.toggle() })
@@ -114,7 +155,7 @@ struct MainViewContent26: View {
         .navigationSplitViewStyle(.balanced)
         .inspector(isPresented: $showInspector) {
             RuntimeConfigurationView()
-                .inspectorColumnWidth(min: 400, ideal: 400, max: 400)
+                .inspectorColumnWidth(min: sidePaneWidth, ideal: sidePaneWidth, max: sidePaneWidth)
 
         }
         .sheet(isPresented: $showAccountSheet) {
@@ -173,12 +214,12 @@ struct MainViewContent14: View {
         // NavigationStack & NavigationSplitView available from macOS 13+
         NavigationStack {
             NavigationSplitView(columnVisibility: $columnVisibility) {
-                LocationsView(showTierFilter: columnVisibility != .detailOnly)
+                SidebarView(showTierFilter: columnVisibility != .detailOnly)
                     .frame(maxWidth: .infinity)
                     .navigationSplitViewColumnWidth(
-                        min: 310,
-                        ideal: 325,
-                        max: .infinity
+                        min: sidePaneWidth,
+                        ideal: sidePaneWidth,
+                        max: sidePaneWidth
                     )
             } detail: {
                 HomeView(onStatsTap: { showInspector.toggle() })
@@ -195,8 +236,7 @@ struct MainViewContent14: View {
             // .inspector available only in macOS14+
             .inspector(isPresented: $showInspector) {
                 RuntimeConfigurationView()
-                    .frame(minWidth: 300)
-                    .inspectorColumnWidth(min: 400, ideal: 500, max: 600)
+                    .inspectorColumnWidth(min: sidePaneWidth, ideal: sidePaneWidth, max: sidePaneWidth)
             }
         }
     }
@@ -212,7 +252,7 @@ struct MainViewContent13: View {
     var body: some View {
         NavigationStack {
             NavigationSplitView(columnVisibility: $columnVisibility) {
-                LocationsView(showTierFilter: columnVisibility != .detailOnly)
+                SidebarView(showTierFilter: columnVisibility != .detailOnly)
                     .frame(maxWidth: .infinity)
                     .navigationSplitViewColumnWidth(
                         min: 310,

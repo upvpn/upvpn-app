@@ -34,13 +34,22 @@ class TunnelViewModel: ObservableObject {
 
     func reload() {
         Task {
-            try await self.tunnelManager.reload()
+            do {
+                try await self.tunnelManager.reload()
+            } catch {
+                print("tunnel reload failed: \(error)")
+            }
         }
     }
 
     func start(to location: Location) {
         Task {
-            try await self.tunnelManager.start(to: location)
+            do {
+                try await self.tunnelManager.start(to: location)
+            } catch {
+                // the tunnel manager has set lastError, which the UI shows
+                print("tunnel start failed: \(error)")
+            }
         }
     }
 

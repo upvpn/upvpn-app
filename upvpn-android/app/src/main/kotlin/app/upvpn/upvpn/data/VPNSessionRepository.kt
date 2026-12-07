@@ -40,9 +40,15 @@ interface VPNSessionRepository {
 
     suspend fun getVpnSessionStatus(request: VpnSessionStatusRequest): Result<VpnSessionStatus, String>
 
-    fun endVpnSession(scope: CoroutineScope, requestId: UUID, reason: String): Job
+    /** [attempts]: how many times the server is asked when no answer comes */
+    fun endVpnSession(
+        scope: CoroutineScope,
+        requestId: UUID,
+        reason: String,
+        attempts: Int = 3
+    ): Job
 
-    suspend fun runReclaimer(scope: CoroutineScope)
+    suspend fun runReclaimer(scope: CoroutineScope, quick: Boolean = false)
 
     /**
      * Marks every stored session to be ended by the next [runReclaimer]. For the VPN
@@ -63,9 +69,9 @@ class DefaultVPNSessionRepository(
     private val tag = "DefaultVPNSessionRepository"
 
 
-    override suspend fun runReclaimer(scope: CoroutineScope) {
+    override suspend fun runReclaimer(scope: CoroutineScope, quick: Boolean) {
         val newReclaimer = VpnSessionReclaimer(vpnDatabase, this)
-        newReclaimer.reclaim(scope)
+        newReclaimer.reclaim(scope, quick)
     }
 
     override suspend fun markAllForReclaim() {
@@ -80,19 +86,23 @@ class DefaultVPNSessionRepository(
         onVpnSessionUpdateCallback: (status: VpnSessionStatus, isUnauthorized: Boolean) -> Unit
     ) {
         newSessionScope.launch(Dispatchers.IO) {
+            // reclaim past sessions before this one is stored: the reclaimer must never find,
+            // and end, the request that is about to be made
+            runReclaimer(newSessionScope, quick = true)
+
             val vpnSessionDb = VpnSession(requestId, location.toDbLocation())
             vpnDatabase.vpnSessionDao().insert(vpnSessionDb)
             // TODO init if device is null? or return error?
             val deviceDb = vpnDatabase.deviceDao().getDevice()
 
-            // run reclaimer
-            runReclaimer(newSessionScope)
-
             val newSession =
                 NewSession(vpnSessionDb.requestId, deviceDb!!.uniqueId, vpnSessionDb.code)
 
-            val acceptedResult =
-                vpnApiService.newVpnSession(newSession).toResult().mapError { e -> e.message }
+            // retried when no answer came (a timeout, a dropped connection): the server answers
+            // a request id it already accepted with the same session, so asking again is safe
+            val acceptedResult = retryOnClientException {
+                vpnApiService.newVpnSession(newSession).toResult()
+            }.mapError { e -> e.message }
 
             val response = acceptedResult.map {
                 val updatedVpnSessionDb = vpnSessionDb.copy(sessionUUID = it.vpnSessionUuid)
@@ -129,8 +139,13 @@ class DefaultVPNSessionRepository(
             }
 
             response.onFailure {
-                // remove vpn session
-                vpnDatabase.vpnSessionDao().delete(vpnSessionDb)
+                // the server may have accepted the session though no answer came back: kept
+                // and marked, so that the reclaimer ends it before the next session if
+                // ending it now fails or is cut short
+                vpnDatabase.vpnSessionDao().markForDeletion(requestId)
+                // ends whatever the server made of the request, by its request id, and
+                // removes it here once the server confirmed
+                endVpnSession(this, requestId, "new session failed").join()
             }
 
         }
@@ -140,7 +155,12 @@ class DefaultVPNSessionRepository(
         return vpnApiService.getVpnSessionStatus(request).toResult().mapError { e -> e.message }
     }
 
-    override fun endVpnSession(scope: CoroutineScope, requestId: UUID, reason: String): Job {
+    override fun endVpnSession(
+        scope: CoroutineScope,
+        requestId: UUID,
+        reason: String,
+        attempts: Int
+    ): Job {
         return scope.launch(Dispatchers.IO) {
             Log.i(tag, "endVpnSession: reason: $reason, requestId: $requestId")
             val device = vpnDatabase.deviceDao().getDevice()
@@ -158,7 +178,7 @@ class DefaultVPNSessionRepository(
 
             if (request != null) {
                 Log.i(tag, "Ending session for $requestId: $request \n vpnSession: $vpnSession")
-                val apiResult = retryOnClientException {
+                val apiResult = retryOnClientException(maxAttempts = attempts) {
                     vpnApiService.endVpnSession(request).toResult()
                 }
 
@@ -174,8 +194,10 @@ class DefaultVPNSessionRepository(
                                 vpnDatabase.vpnSessionDao().delete(vpnSession)
                             }
                         } else {
+                            // only this one: a session that started meanwhile is not
+                            // this one's to end
                             vpnSession?.let {
-                                vpnDatabase.vpnSessionDao().markAllForDeletion()
+                                vpnDatabase.vpnSessionDao().markForDeletion(requestId)
                             }
                         }
                     }

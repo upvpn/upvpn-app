@@ -69,11 +69,14 @@ struct Location : Codable, Hashable {
     var geo: Geo? = nil
     /// one of the locations the app picks from when the user has not chosen one yet
     var isDefault: Bool = false
+    /// the name of the dedicated server when this is one (its code is then the server's):
+    /// a server is selected and connected to as a location is
+    var dedicatedName: String? = nil
 }
 
 extension Location {
     enum CodingKeys: String, CodingKey {
-        case code, country, countryCode, city, cityCode, state, stateCode, estimate, price, geo, isDefault
+        case code, country, countryCode, city, cityCode, state, stateCode, estimate, price, geo, isDefault, dedicatedName
     }
 
     init(from decoder: Decoder) throws {
@@ -91,6 +94,7 @@ extension Location {
         price = try? container.decodeIfPresent(Price.self, forKey: .price)
         geo = try? container.decodeIfPresent(Geo.self, forKey: .geo)
         isDefault = (try? container.decodeIfPresent(Bool.self, forKey: .isDefault)) ?? false
+        dedicatedName = try? container.decodeIfPresent(String.self, forKey: .dedicatedName)
     }
 }
 
@@ -123,6 +127,11 @@ extension Location {
 
     var isFree: Bool {
         self.tier == .free
+    }
+
+    /// A dedicated server of the user rather than a location: no price, no tier, no pin.
+    var isDedicated: Bool {
+        self.code.hasPrefix(DedicatedServer.codePrefix)
     }
 
     /// Only for the network extension started by the OS without a location, and for previews.

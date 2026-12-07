@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,6 +85,9 @@ fun HelpScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // scrolls when the screen is too short for it all; on a taller one the
+                // column still fills the screen, with the last text at the bottom
+                .verticalScroll(rememberScrollState())
                 .padding(40.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -105,6 +110,22 @@ fun HelpScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
+                HelpSectionTitle("Dedicated Servers")
+                HelpText(
+                    buildAnnotatedString {
+                        append(
+                            "A server only you use, with a static IP address. Connect to it " +
+                                    "with the UpVPN apps or the official WireGuard apps."
+                        )
+                        append(
+                            "\n\nIf its monthly data runs out, add a data pack. Added data " +
+                                    "carries over until it is used or the subscription ends."
+                        )
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
                 HelpSectionTitle("Pricing Calculator")
                 HelpText(
                     buildAnnotatedString {
@@ -123,17 +144,15 @@ fun HelpScreen(
                 HelpSectionTitle("Questions about product or pricing?")
                 HelpText(
                     buildAnnotatedString {
-                        append("Visit ")
-                        link("FAQ", linkStyle) { openWebPage("${BuildConfig.UPVPN_BASE_URL}/faq", "FAQ") }
-                        append(" page")
-
-                        append("\n\nOr email us at ")
+                        append("Email us at ")
                         withStyle(style = linkStyle) {
                             withLink(LinkAnnotation.Url(url = "mailto:support@upvpn.app")) {
                                 append("support@upvpn.app")
                             }
                         }
-                        append(" and we'll be happy to assist!")
+                        append(" and we'll be happy to assist. You can also visit our ")
+                        link("FAQ", linkStyle) { openWebPage("${BuildConfig.UPVPN_BASE_URL}/faq", "FAQ") }
+                        append(" page.")
                     }
                 )
             }
