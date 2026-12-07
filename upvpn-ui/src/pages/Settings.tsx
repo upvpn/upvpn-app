@@ -14,6 +14,20 @@ import AccountContext, {
 import { toast } from "react-hot-toast";
 import Navbar from "../components/Navbar";
 import { MdKeyboardArrowRight, MdOpenInNew } from "react-icons/md";
+import { ReactComponent as Logo } from "../assets/upvpn.svg";
+
+const EMAIL_MAX_LENGTH = 34;
+
+// a long email keeps its start and its end, the domain: the middle is cut
+const truncateMiddle = (text: string, maxLength: number): string => {
+  if (text.length <= maxLength) {
+    return text;
+  }
+  const keep = maxLength - 1;
+  const start = Math.ceil(keep / 2);
+  const end = Math.floor(keep / 2);
+  return `${text.slice(0, start)}…${text.slice(text.length - end)}`;
+};
 
 type Props = {};
 
@@ -37,7 +51,7 @@ function Settings({}: Props) {
 
   const onClick = () => {
     if (inProgress) {
-      toast.error!("Cannot sign out when VPN session is in progress");
+      toast.error("A VPN session is active. End it to sign out.");
       return;
     }
     setShowConfirm(true);
@@ -81,8 +95,7 @@ function Settings({}: Props) {
         const isAvailable = await invoke<boolean>("update_available");
         setUpdateAvailable(isAvailable);
       } catch (e) {
-        const error = e as UiError;
-        handleError(error, navigate);
+        // no update is offered when it is not known that there is one
       }
     };
     isUpdateAvailable();
@@ -91,28 +104,27 @@ function Settings({}: Props) {
   return (
     <Layout activeSettings={true}>
       <div className="flex flex-col h-full">
-        <Navbar header="Account" />
+        <Navbar header="Account" back={false} />
+        {/* who is signed in: logo on black whatever the theme, as on the
+            other apps */}
+        <div className="flex flex-col items-center gap-3 pb-4">
+          <div className="w-16 h-16 rounded-full bg-black border border-base-content/20 flex items-center justify-center">
+            <Logo className="w-9 h-9 text-white" />
+          </div>
+          {email.length > 0 ? (
+            <span className="text-sm select-text cursor-text" title={email}>
+              {truncateMiddle(email, EMAIL_MAX_LENGTH)}
+            </span>
+          ) : !emailLoaded ? (
+            <span className="animate-pulse bg-base-300 rounded h-5 w-44"></span>
+          ) : (
+            <></>
+          )}
+        </div>
         <div className="mx-3 flex flex-col gap-3">
           {/* Profile Section */}
           <div>
-            <div className="text-xs font-semibold text-base-content/50 uppercase tracking-wider px-4 pb-1">
-              Profile
-            </div>
             <ul className="menu bg-base-200 border border-base-300 shadow-sm p-1 gap-1 rounded-box overflow-hidden">
-              {(email.length > 0 || !emailLoaded) && (
-                <li className="pointer-events-none">
-                  <div className="flex flex-row justify-between">
-                    <span>Email</span>
-                    {email.length > 0 ? (
-                      <span className="opacity-70 text-xs min-w-0 truncate">
-                        {email}
-                      </span>
-                    ) : (
-                      <span className="animate-pulse bg-base-300 rounded h-4 w-36"></span>
-                    )}
-                  </div>
-                </li>
-              )}
               <li>
                 <div
                   className="flex flex-row justify-between"
