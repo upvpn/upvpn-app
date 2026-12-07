@@ -4,10 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{
-    upvpn_server::{DeviceInfo, DeviceType},
-    wireguard::WireguardMetadata,
-};
+use crate::{rest::DeviceInfo, upvpn_server::DeviceType, wireguard::WireguardMetadata};
 
 pub const LINUX: &str = "linux";
 pub const MACOS: &str = "macos";
@@ -78,7 +75,7 @@ impl From<DeviceDetails> for DeviceInfo {
             arch: value.arch,
             public_key: value.wireguard_meta.public_key().to_base64(),
             unique_id: value.unique_id,
-            device_type: value.device_type,
+            device_type: value.device_type.into(),
         }
     }
 }
