@@ -1,15 +1,17 @@
 use std::future::Future;
-use std::pin::Pin;
-use std::task::Context;
-use std::task::Poll;
+#[cfg(windows)]
+use std::{
+    pin::Pin,
+    task::{Context, Poll},
+};
 
 use auth::Auth;
 use parity_tokio_ipc::Endpoint as IpcEndpoint;
 use prost_types::Timestamp;
 use thiserror::Error;
-use tokio::io::AsyncRead;
-use tokio::io::AsyncWrite;
-use tokio::io::ReadBuf;
+#[cfg(windows)]
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+#[cfg(windows)]
 use tonic::transport::server::Connected;
 use tonic::transport::Channel;
 use tonic::transport::Endpoint as TonicEndpoint;
@@ -23,6 +25,8 @@ pub mod proto {
 
 pub mod auth;
 pub mod conversions;
+#[cfg(unix)]
+mod peer;
 
 use chrono::{TimeZone, Utc};
 pub use proto::controller_service_server::{ControllerService, ControllerServiceServer};
@@ -43,6 +47,8 @@ pub enum ControllerError {
     SecurityAttributesError(std::io::Error),
     #[error("incoming connection error {0:#?}")]
     IncomingConnectionError(std::io::Error),
+    #[error("control socket group {0}: {1}")]
+    ControlSocketGroup(String, String),
 }
 
 pub async fn new_grpc_client() -> Result<ControllerServiceClient, ControllerError> {
@@ -67,36 +73,49 @@ where
     F: Future<Output = ()> + Send + 'static,
     P: Auth + 'static,
 {
-    use futures::stream::TryStreamExt;
-    use parity_tokio_ipc::SecurityAttributes;
+    let config = upvpn_config::config();
 
-    let socket_path = upvpn_config::config().socket_path();
+    #[cfg(unix)]
+    let incoming = tokio_stream::wrappers::UnixListenerStream::new(peer::bind(
+        config.socket_path(),
+        config.control_socket_group(),
+    )?);
 
-    let mut endpoint = IpcEndpoint::new(socket_path.to_string_lossy().to_string());
-    endpoint.set_security_attributes(
-        SecurityAttributes::allow_everyone_create()
-            .map_err(ControllerError::SecurityAttributesError)?
-            .set_mode(0o766)
-            .map_err(ControllerError::SecurityAttributesError)?,
-    );
+    // Clients on other machines are rejected by the pipe itself. Every user of this machine
+    // can connect.
+    #[cfg(windows)]
+    let incoming = {
+        use futures::stream::TryStreamExt;
+        use parity_tokio_ipc::SecurityAttributes;
 
-    let incoming = endpoint
-        .incoming()
-        .map_err(ControllerError::IncomingConnectionError)?;
+        let mut endpoint = IpcEndpoint::new(config.socket_path().to_string_lossy().to_string());
+        endpoint.set_security_attributes(
+            SecurityAttributes::allow_everyone_create()
+                .map_err(ControllerError::SecurityAttributesError)?,
+        );
+        endpoint
+            .incoming()
+            .map_err(ControllerError::IncomingConnectionError)?
+            .map_ok(StreamBox)
+    };
+
+    let peers = auth::Peers::of(config.control_socket_group());
 
     Ok(tokio::spawn(async move {
         Server::builder()
-            .layer(ControllerAuthLayer::new(auth))
+            .layer(ControllerAuthLayer::new(auth, peers))
             .add_service(ControllerServiceServer::new(service))
-            .serve_with_incoming_shutdown(incoming.map_ok(StreamBox), shutdown)
+            .serve_with_incoming_shutdown(incoming, shutdown)
             .await
             .map_err(ControllerError::TonicTransportError)
     }))
 }
 
+#[cfg(windows)]
 #[derive(Debug)]
 struct StreamBox<T: AsyncRead + AsyncWrite>(pub T);
 
+#[cfg(windows)]
 impl<T: AsyncRead + AsyncWrite> Connected for StreamBox<T> {
     type ConnectInfo = Option<()>;
 
@@ -104,6 +123,7 @@ impl<T: AsyncRead + AsyncWrite> Connected for StreamBox<T> {
         None
     }
 }
+#[cfg(windows)]
 impl<T: AsyncRead + AsyncWrite + Unpin> AsyncRead for StreamBox<T> {
     fn poll_read(
         mut self: Pin<&mut Self>,
@@ -113,6 +133,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> AsyncRead for StreamBox<T> {
         Pin::new(&mut self.0).poll_read(cx, buf)
     }
 }
+#[cfg(windows)]
 impl<T: AsyncRead + AsyncWrite + Unpin> AsyncWrite for StreamBox<T> {
     fn poll_write(
         mut self: Pin<&mut Self>,

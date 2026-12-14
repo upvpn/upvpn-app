@@ -74,6 +74,10 @@ pub struct Config {
     /// base url of the server's REST API
     rest_api_host_port: String,
     socket_path: PathBuf,
+    /// Unix: name of a group whose members, and root, are the only users that can use the
+    /// control socket of the daemon. Without it every user of the machine that is not a
+    /// system account can.
+    control_socket_group: Option<String>,
     daemon_log_filename: String,
     allowed_endpoint_ipv4: IpAddr,
     license_file_path: Option<PathBuf>,
@@ -87,6 +91,7 @@ impl Default for Config {
             log_dir: LOG_DIR.get().unwrap().into(),
             rest_api_host_port: "https://upvpn.app".into(),
             socket_path: SOCKET_PATH.get().unwrap().into(),
+            control_socket_group: None,
             daemon_log_filename: "upvpn-daemon.log".into(),
             // The API is let through the firewall at the address its host resolves to; this
             // one is used only until the host is resolved for the first time.
@@ -138,6 +143,10 @@ impl Config {
 
     pub fn socket_path(&self) -> &Path {
         return &self.socket_path;
+    }
+
+    pub fn control_socket_group(&self) -> Option<&str> {
+        self.control_socket_group.as_deref()
     }
 
     pub fn version(&self) -> &'static str {
