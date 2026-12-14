@@ -56,11 +56,8 @@ async fn generate_parameter(db: DatabaseConnection) -> Result<TunnelParameters, 
                         .ok_or("no server public key found in vpn session model")?,
                 )
                 .map_err(|e| format!("failed to convert public key from base64: {e:?}"))?,
-                // all of the internet
-                allowed_ips: vec![
-                    "0.0.0.0/0".parse().expect("valid network"),
-                    "::/0".parse().expect("valid network"),
-                ],
+                // all of the IPv4 internet: a session has no IPv6 address
+                allowed_ips: vec!["0.0.0.0/0".parse().expect("valid network")],
                 endpoint: vpn_session
                     .server_ipv4_endpoint
                     .ok_or("no server ipv4 endpoint found in vpn session model")?
@@ -96,7 +93,11 @@ async fn generate_parameter(db: DatabaseConnection) -> Result<TunnelParameters, 
             // one; macOS has only the userspace implementation
             userspace: false,
         },
-        generic_options: GenericTunnelOptions { enable_ipv6: true },
+        // The device has only an IPv4 address in the tunnel. With IPv6 enabled a default
+        // IPv6 route is added to the tunnel interface, which macOS refuses for an interface
+        // that has no IPv6 address, and the tunnel never comes up. IPv6 is blocked by the
+        // firewall while the tunnel is up instead.
+        generic_options: GenericTunnelOptions { enable_ipv6: false },
         obfuscation: None,
     })
 }
