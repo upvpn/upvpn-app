@@ -1,4 +1,6 @@
-use upvpn_config::{config, DB_FILENAME};
+use upvpn_config::config;
+#[cfg(unix)]
+use upvpn_config::DB_FILENAME;
 use upvpn_migration::{
     sea_orm::{ConnectOptions, Database, DatabaseConnection},
     Migrator, MigratorTrait,

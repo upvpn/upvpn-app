@@ -6,7 +6,7 @@ use std::{
 };
 
 use auth::Auth;
-use parity_tokio_ipc::Endpoint as IpcEndpoint;
+use tipsy::Endpoint as IpcEndpoint;
 use prost_types::Timestamp;
 use thiserror::Error;
 #[cfg(windows)]
@@ -57,7 +57,7 @@ pub async fn new_grpc_client() -> Result<ControllerServiceClient, ControllerErro
     // URI is unused
     let channel = TonicEndpoint::from_static("http://[::]:50051")
         .connect_with_connector(service_fn(move |_: Uri| async move {
-            IpcEndpoint::connect(ipc_path)
+            IpcEndpoint::connect(ipc_path.to_path_buf())
                 .await
                 .map(hyper_util::rt::TokioIo::new)
         }))
@@ -90,14 +90,13 @@ where
     #[cfg(windows)]
     let incoming = {
         use futures::stream::TryStreamExt;
-        use parity_tokio_ipc::SecurityAttributes;
 
-        let mut endpoint = IpcEndpoint::new(config.socket_path().to_string_lossy().to_string());
-        endpoint.set_security_attributes(
-            SecurityAttributes::allow_everyone_create()
-                .map_err(ControllerError::SecurityAttributesError)?,
-        );
-        endpoint
+        IpcEndpoint::new(config.socket_path().to_path_buf(), tipsy::OnConflict::Error)
+            .map_err(ControllerError::IncomingConnectionError)?
+            .security_attributes(
+                tipsy::SecurityAttributes::allow_everyone_create()
+                    .map_err(ControllerError::SecurityAttributesError)?,
+            )
             .incoming()
             .map_err(ControllerError::IncomingConnectionError)?
             .map_ok(StreamBox)

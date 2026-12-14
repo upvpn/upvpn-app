@@ -12,7 +12,7 @@ repository = "https://github.com/upvpn/upvpn-app"
 futures = "0.3.29"
 http = "1"
 hyper-util = { version = "0.1", features = ["tokio"] }
-parity-tokio-ipc = "0.9.0"
+tipsy = "0.7.0"
 prost = "0.14"
 prost-types = "0.14"
 thiserror = "2"
