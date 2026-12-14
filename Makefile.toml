@@ -9,6 +9,10 @@ UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
 RUSTUP_HOST = { script = ["rustup show | rg host | awk '{print $3}'"] }
 APP_VERSION = { script = ["grep '^version' upvpn-packages/Cargo.toml | cut -d '\"' -f2"]}
 TARGET = { script = ["echo ${RUSTUP_HOST}"], condition = { env_not_set = ["TARGET"] } }
+# Windows, x86_64-pc-windows-msvc or aarch64-pc-windows-msvc: the architecture as the installer
+# names it, and the platform of the Visual Studio solution of winfw
+WIN_ARCH = { script = ["case ${TARGET} in aarch64*) echo arm64;; *) echo x64;; esac"] }
+WINFW_PLATFORM = { script = ["case ${TARGET} in aarch64*) echo ARM64;; *) echo x64;; esac"] }
 # architecture of the Linux packages and of the image they are built in: amd64 or arm64
 LINUX_ARCH = { script = ["uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/"], condition = { env_not_set = ["LINUX_ARCH"] } }
 
@@ -76,11 +80,13 @@ workspace = false
 script_runner = "sh"
 script = '''
 #!/usr/bin/env bash
-output_dir=${REPO_ROOT}/windows/${TARGET}
+set -eu
+# winfw.dll and winfw.lib for the target, which need not be the architecture of this machine
+output_dir=${REPO_ROOT}/windows/${TARGET}/${WINFW_PLATFORM}-Release
 mkdir -p ${output_dir}
 cd ${UPSTREAM_REPO_PATH}
-IS_RELEASE=true CPP_BUILD_MODES=Release ./build-windows-modules.sh
-cp -r ${UPSTREAM_REPO_PATH}/windows/winfw/bin/x64-Release/ ${output_dir}
+IS_RELEASE=true CPP_BUILD_MODES=Release CPP_BUILD_TARGETS=${WINFW_PLATFORM} ./build-windows-modules.sh winfw
+cp -r ${UPSTREAM_REPO_PATH}/windows/winfw/bin/${WINFW_PLATFORM}-Release/. ${output_dir}
 '''
 
 [tasks.windows]
@@ -97,7 +103,7 @@ set -eu
     target/${TARGET}/release/upvpn.exe \
     target/${TARGET}/release/upvpn-ui.exe \
     target/${TARGET}/release/upvpn-daemon.exe \
-    windows/${TARGET}/X64-Release/winfw.dll
+    windows/${TARGET}/${WINFW_PLATFORM}-Release/winfw.dll
 '''
 
 [tasks.only-msi]
@@ -106,8 +112,11 @@ script_runner = "sh"
 script = '''
 #!/usr/bin/env bash
 cd upvpn-packages/windows
-candle -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn.wixobj -arch x64 upvpn.wsx
-light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn-x64-${APP_VERSION}.msi upvpn.wixobj
+set -eu
+# an installer for arm64 takes WiX 3.14 or later
+candle -ext WixUtilExtension -dAppVersion=${APP_VERSION} -dTarget=${TARGET} \
+    -dWinfwPlatform=${WINFW_PLATFORM} -out upvpn.wixobj -arch ${WIN_ARCH} upvpn.wsx
+light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn-${WIN_ARCH}-${APP_VERSION}.msi upvpn.wixobj
 '''
 
 [tasks.sign-msi]
@@ -116,7 +125,7 @@ script_runner = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
-./upvpn-packages/windows/sign.sh upvpn-packages/windows/upvpn-x64-${APP_VERSION}.msi
+./upvpn-packages/windows/sign.sh upvpn-packages/windows/upvpn-${WIN_ARCH}-${APP_VERSION}.msi
 '''
 
 [tasks.msi]

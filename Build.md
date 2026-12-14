@@ -84,9 +84,22 @@ cargo make pkg
 
 ## Build installer for Windows
 
+For the architecture of the machine, x64 or arm64:
+
 ```
 cargo make msi
 ```
+
+For the other one, with its Rust target and its Visual Studio build tools installed
+(`rustup target add aarch64-pc-windows-msvc`, MSVC ARM64 build tools):
+
+```
+cargo make -e TARGET=aarch64-pc-windows-msvc msi
+cargo make -e TARGET=x86_64-pc-windows-msvc msi
+```
+
+The installer is `upvpn-packages/windows/upvpn-<x64|arm64>-<version>.msi`. An installer for
+arm64 takes WiX 3.14 or later.
 
 To codesign for distribution:
 

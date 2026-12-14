@@ -22,6 +22,7 @@ staging-config
 dist
 .upvpn
 windows/x86_64*
+windows/aarch64*
 *.wixobj
 *.wixpdb
 *.msi

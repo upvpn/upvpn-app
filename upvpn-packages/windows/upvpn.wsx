@@ -12,6 +12,23 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
 <?define Manufacturer = "upvpn LLC"?>
 <?define UpgradeCode = "{DDD475A2-30FB-45D1-A8B5-219204D88AD6}"?>
 
+<!--
+  Built for x64 or arm64, as "candle -arch" says, with the variables:
+    Target         target of the binaries: x86_64-pc-windows-msvc or aarch64-pc-windows-msvc
+    WinfwPlatform  platform winfw is built for: x64 or ARM64
+  Windows Installer 5 is the first that installs a package for arm64.
+-->
+<?define Binaries = "../../.upvpn/mullvadvpn-app/dist-assets/binaries/$(var.Target)"?>
+<?if $(sys.BUILDARCH) = "arm64" ?>
+  <?define InstallerVersion = "500"?>
+  <?define ProcessorArchitecture = "ARM64"?>
+  <?define ArchitectureName = "64 bit ARM"?>
+<?else?>
+  <?define InstallerVersion = "400"?>
+  <?define ProcessorArchitecture = "AMD64"?>
+  <?define ArchitectureName = "64 bit x86"?>
+<?endif?>
+
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
   xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
   <Product
@@ -22,7 +39,7 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
     Manufacturer="$(var.Manufacturer)"
     UpgradeCode="$(var.UpgradeCode)">
     <Package
-      InstallerVersion="400"
+      InstallerVersion="$(var.InstallerVersion)"
       Compressed="yes"
       InstallScope="perMachine"
       Description="Install UpVPN app for Windows"
@@ -32,8 +49,8 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
     <Condition Message="This application is only supported on Windows 10 or higher.">
       <![CDATA[Installed OR (VersionNT >= 603)]]>
     </Condition>
-    <Condition Message="This application is only supported on 64 bit x86 platforms.">
-      %PROCESSOR_ARCHITECTURE="AMD64" </Condition>
+    <Condition Message="This installer is for $(var.ArchitectureName) platforms.">
+      %PROCESSOR_ARCHITECTURE="$(var.ProcessorArchitecture)" </Condition>
 
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
@@ -74,7 +91,7 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
     -->
     <ComponentGroup Id="upvpnCliComponents" Directory="upvpnCliFolder">
       <Component Id="upvpn.exe" Guid="{5464DDCB-70DD-40E8-BCA8-E50FF6437272}">
-        <File Id="upvpnCli" Source="../../target/x86_64-pc-windows-msvc/release/upvpn.exe"
+        <File Id="upvpnCli" Source="../../target/$(var.Target)/release/upvpn.exe"
           KeyPath="yes" Checksum="yes" />
         <Environment Id="upvpn.exe" Action="set" Name="PATH" Part="last" System="yes"
           Value="%PROGRAMFILES%\upvpn\bin" />
@@ -95,32 +112,32 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
         <File
           Id="mullvadsplittunnel.sys"
           KeyPath="yes"
-          Source="../../.upvpn/mullvadvpn-app/dist-assets/binaries/x86_64-pc-windows-msvc/split-tunnel/mullvad-split-tunnel.sys" />
+          Source="$(var.Binaries)/split-tunnel/mullvad-split-tunnel.sys" />
       </Component>
 
       <Component Id="winfw.dll" Guid="{14FED358-DEEC-4653-BE10-5B726C4E8754}">
         <File
           Id="winfw.dll"
           KeyPath="yes"
-          Source="../../windows/x86_64-pc-windows-msvc/X64-Release/winfw.dll" />
+          Source="../../windows/$(var.Target)/$(var.WinfwPlatform)-Release/winfw.dll" />
       </Component>
 
       <Component Id="wintun.dll" Guid="{30A536F9-2487-400B-82F9-A90E5E564710}">
         <File
           Id="wintun.dll"
           KeyPath="yes"
-          Source="../../.upvpn/mullvadvpn-app/dist-assets/binaries/x86_64-pc-windows-msvc/wintun/wintun.dll" />
+          Source="$(var.Binaries)/wintun/wintun.dll" />
       </Component>
 
       <Component Id="wireguard.dll" Guid="{1E81E4BA-4CEF-4649-9A45-6F209CF6BB0B}">
         <File
           Id="wireguard.dll"
           KeyPath="yes"
-          Source="../../.upvpn/mullvadvpn-app/dist-assets/binaries/x86_64-pc-windows-msvc/wireguard-nt/wireguard.dll" />
+          Source="$(var.Binaries)/wireguard-nt/wireguard.dll" />
       </Component>
 
       <Component Id="upvpnui.exe" Guid="{EBA0EABE-215D-4800-B690-83928B7C593A}">
-        <File Id="upvpnui.exe" Source="../../target/x86_64-pc-windows-msvc/release/upvpn-ui.exe"
+        <File Id="upvpnui.exe" Source="../../target/$(var.Target)/release/upvpn-ui.exe"
           KeyPath="yes"
           Checksum="yes">
           <Shortcut Id="upvpnShortcut" Directory="ProgramMenuFolder" Name="UpVPN"
@@ -134,7 +151,7 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
           Id="upvpndaemon.exe"
           KeyPath="yes"
           Checksum="yes"
-          Source="../../target/x86_64-pc-windows-msvc/release/upvpn-daemon.exe"
+          Source="../../target/$(var.Target)/release/upvpn-daemon.exe"
         />
 
         <!-- Daemon Service -->

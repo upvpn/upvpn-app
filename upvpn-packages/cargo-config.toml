@@ -1,8 +1,15 @@
-# Copied to .cargo/config.toml by "cargo make cargo-config", for the Windows build
+# Copied to .cargo/config.toml by "cargo make cargo-config", for the Windows build:
+# where winfw.lib is, which "cargo make winfw" builds from the mullvadvpn-app fork, and a
+# static C runtime
 
 [target.x86_64-pc-windows-msvc]
 rustflags = [
-    # winfw.lib, which "cargo make winfw" builds from the mullvadvpn-app fork
     "-L", "__REPO_ROOT__/windows/x86_64-pc-windows-msvc/x64-Release",
+    "-Ctarget-feature=+crt-static",
+]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = [
+    "-L", "__REPO_ROOT__/windows/aarch64-pc-windows-msvc/ARM64-Release",
     "-Ctarget-feature=+crt-static",
 ]
