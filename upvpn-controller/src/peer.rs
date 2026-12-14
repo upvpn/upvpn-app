@@ -20,7 +20,7 @@ pub fn is_user(uid: u32) -> bool {
 }
 
 /// Uid of the process that made the connection the request came on, as the kernel reports it.
-pub fn uid<B>(req: &hyper::Request<B>) -> Option<u32> {
+pub fn uid<B>(req: &http::Request<B>) -> Option<u32> {
     req.extensions()
         .get::<UdsConnectInfo>()
         .and_then(|info| info.peer_cred)
@@ -106,7 +106,7 @@ mod tests {
         let _client = tokio::net::UnixStream::connect(&path).await.unwrap();
         let (server, _) = listener.accept().await.unwrap();
 
-        let mut req = hyper::Request::new(());
+        let mut req = http::Request::new(());
         assert_eq!(uid(&req), None);
         assert!(!Peers::Users.allows(&req));
 
@@ -127,8 +127,8 @@ mod tests {
         const NAME: &'static str = "upvpn.controller.ControllerService";
     }
 
-    impl tower::Service<hyper::Request<hyper::Body>> for SeenUid {
-        type Response = hyper::Response<tonic::body::BoxBody>;
+    impl tower::Service<http::Request<tonic::body::Body>> for SeenUid {
+        type Response = http::Response<tonic::body::Body>;
         type Error = std::convert::Infallible;
         type Future = std::future::Ready<Result<Self::Response, Self::Error>>;
 
@@ -139,9 +139,9 @@ mod tests {
             std::task::Poll::Ready(Ok(()))
         }
 
-        fn call(&mut self, req: hyper::Request<hyper::Body>) -> Self::Future {
+        fn call(&mut self, req: http::Request<tonic::body::Body>) -> Self::Future {
             *self.0.lock().unwrap() = Some(uid(&req));
-            std::future::ready(Ok(tonic::Status::unimplemented("test").to_http()))
+            std::future::ready(Ok(tonic::Status::unimplemented("test").into_http()))
         }
     }
 
@@ -176,7 +176,12 @@ mod tests {
 
         let channel = Endpoint::from_static("http://[::]:50051")
             .connect_with_connector(tower::service_fn(move |_: Uri| {
-                tokio::net::UnixStream::connect(path.clone())
+                let path = path.clone();
+                async move {
+                    tokio::net::UnixStream::connect(path)
+                        .await
+                        .map(hyper_util::rt::TokioIo::new)
+                }
             }))
             .await
             .unwrap();

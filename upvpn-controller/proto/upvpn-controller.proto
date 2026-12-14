@@ -12,7 +12,7 @@ service ControllerService {
     rpc RecentLocations(google.protobuf.Empty) returns (Locations);
 
     // Account
-    rpc IsAuthenticated(google.protobuf.Empty) returns (google.protobuf.BoolValue);
+    rpc IsAuthenticated(google.protobuf.Empty) returns (Authenticated);
     rpc AccountSignIn(SignInRequest) returns (google.protobuf.Empty);
     rpc SsoSignIn(SsoSignInRequest) returns (google.protobuf.Empty);
     rpc AccountSignOut(google.protobuf.Empty) returns (google.protobuf.Empty);
@@ -29,6 +29,11 @@ service ControllerService {
 
     // Events
     rpc WatchEvents(google.protobuf.Empty) returns (stream DaemonEvent);
+}
+
+// as google.protobuf.BoolValue on the wire
+message Authenticated {
+    bool value = 1;
 }
 
 message SignInRequest {

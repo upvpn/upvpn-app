@@ -130,12 +130,15 @@ impl ControllerService for ControllerServiceImpl {
     }
 
     /// Account
-    async fn is_authenticated(&self, _req: Request<()>) -> ServiceResult<bool> {
+    async fn is_authenticated(
+        &self,
+        _req: Request<()>,
+    ) -> ServiceResult<upvpn_controller::proto::Authenticated> {
         let (tx, rx) = oneshot::channel();
         self.send_command_to_daemon(DaemonCommand::IsAuthenticated(tx))?;
         self.wait_for_result(rx)
             .await?
-            .map(Response::new)
+            .map(|value| Response::new(upvpn_controller::proto::Authenticated { value }))
             .map_err(map_daemon_error)
     }
 

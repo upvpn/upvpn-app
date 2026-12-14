@@ -1,7 +1,6 @@
 use std::task::{Context, Poll};
 
-use hyper::Body;
-use tonic::body::BoxBody;
+use tonic::body::Body;
 use tower::{Layer, Service};
 
 #[tonic::async_trait]
@@ -34,7 +33,7 @@ impl Peers {
         }
     }
 
-    pub(crate) fn allows<B>(&self, _req: &hyper::Request<B>) -> bool {
+    pub(crate) fn allows<B>(&self, _req: &http::Request<B>) -> bool {
         match self {
             Peers::Connected => true,
             #[cfg(unix)]
@@ -75,9 +74,9 @@ impl<S, P: Auth> Layer<S> for ControllerAuthLayer<P> {
     }
 }
 
-impl<S, P> Service<hyper::Request<Body>> for ControllerAuthMiddleware<S, P>
+impl<S, P> Service<http::Request<Body>> for ControllerAuthMiddleware<S, P>
 where
-    S: Service<hyper::Request<Body>, Response = hyper::Response<BoxBody>> + Clone + Send + 'static,
+    S: Service<http::Request<Body>, Response = http::Response<Body>> + Clone + Send + 'static,
     S::Future: Send + 'static,
     P: Auth + 'static,
 {
@@ -89,7 +88,7 @@ where
         self.inner.poll_ready(cx)
     }
 
-    fn call(&mut self, req: hyper::Request<Body>) -> Self::Future {
+    fn call(&mut self, req: http::Request<Body>) -> Self::Future {
         // This is necessary because tonic internally uses `tower::buffer::Buffer`.
         // See https://github.com/tower-rs/tower/issues/547#issuecomment-767629149
         // for details on why this is necessary
@@ -101,7 +100,7 @@ where
         Box::pin(async move {
             if !peer_allowed {
                 return Ok(
-                    tonic::Status::permission_denied("this user may not use upvpn").to_http(),
+                    tonic::Status::permission_denied("this user may not use upvpn").into_http(),
                 );
             }
 
@@ -111,7 +110,7 @@ where
                 return inner.call(req).await;
             }
 
-            Ok(tonic::Status::unauthenticated("please sign in first").to_http())
+            Ok(tonic::Status::unauthenticated("please sign in first").into_http())
         })
     }
 }

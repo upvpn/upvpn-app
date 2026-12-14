@@ -54,7 +54,7 @@ impl From<crate::proto::Location> for upvpn_types::location::Location {
                 per_gb: price.per_gb,
                 per_hour: price.per_hour,
                 // a tier this version does not know is billed as standard
-                tier: crate::proto::LocationTier::from_i32(price.tier)
+                tier: crate::proto::LocationTier::try_from(price.tier)
                     .unwrap_or(crate::proto::LocationTier::Standard)
                     .into(),
             }),
