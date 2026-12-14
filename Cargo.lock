@@ -42,17 +42,6 @@ dependencies = [
 
 [[package]]
 name = "aes"
-version = "0.8.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
-dependencies = [
- "cfg-if",
- "cipher 0.4.4",
- "cpufeatures 0.2.7",
-]
-
-[[package]]
-name = "aes"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
@@ -64,30 +53,16 @@ dependencies = [
 
 [[package]]
 name = "aes-gcm"
-version = "0.10.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "831010a0f742e1209b3bcea8fab6a8e149051ba6099432c8cb2cc117dec3ead1"
-dependencies = [
- "aead 0.5.2",
- "aes 0.8.4",
- "cipher 0.4.4",
- "ctr 0.9.2",
- "ghash 0.5.1",
- "subtle",
-]
-
-[[package]]
-name = "aes-gcm"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f"
 dependencies = [
  "aead 0.6.1",
- "aes 0.9.4",
+ "aes",
  "cipher 0.5.2",
- "ctr 0.10.1",
+ "ctr",
  "ctutils",
- "ghash 0.6.0",
+ "ghash",
 ]
 
 [[package]]
@@ -1011,16 +986,6 @@ dependencies = [
 
 [[package]]
 name = "camellia"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3264e2574e9ef2b53ce6f536dea83a69ac0bc600b762d1523ff83fe07230ce30"
-dependencies = [
- "byteorder",
- "cipher 0.4.4",
-]
-
-[[package]]
-name = "camellia"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3ed33f9863ee76491bbe0d7e16a225c694d8525287e320dc7fbe71ee212254c"
@@ -1609,15 +1574,6 @@ dependencies = [
 
 [[package]]
 name = "ctr"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0369ee1ad671834580515889b80f2ea915f23b8be8d0daa4bbaf2ac5c7590835"
-dependencies = [
- "cipher 0.4.4",
-]
-
-[[package]]
-name = "ctr"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
@@ -1710,6 +1666,46 @@ dependencies = [
  "libc",
  "libdbus-sys",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "defmt"
+version = "0.3.101"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4deef977660e373c458df605a913d4ab121db0ccd18d1ad6976dff7d37cddb53"
+dependencies = [
+ "defmt 1.2.0",
+]
+
+[[package]]
+name = "defmt"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4a0795ac740cb54d7b3775c9c17345f6aaecf884c01733b39d6017738e0e3e1"
+dependencies = [
+ "bitflags 1.3.2",
+ "defmt-macros",
+]
+
+[[package]]
+name = "defmt-macros"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "840bb056bd99c495c9188198a258ab787c79f306d864db3e6e8451442d6d8366"
+dependencies = [
+ "defmt-parser",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "defmt-parser"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "71958f69fb2de856c5dd51ac9377e986ca1aa5919f931bf5395a807277f889a0"
+dependencies = [
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2729,21 +2725,11 @@ dependencies = [
 
 [[package]]
 name = "ghash"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0d8a4362ccb29cb0b265253fb0a2728f592895ee6854fd9bc13f2ffda266ff1"
-dependencies = [
- "opaque-debug",
- "polyval 0.6.2",
-]
-
-[[package]]
-name = "ghash"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
- "polyval 0.7.3",
+ "polyval",
 ]
 
 [[package]]
@@ -2856,11 +2842,12 @@ dependencies = [
 
 [[package]]
 name = "gotatun"
-version = "0.8.2"
+version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6559189d56799d5667eeef81fe47a80e9ddc5d692e39d7b716d7714fffca5e3"
+checksum = "2d40029d208ab17a3280079618d4e7c4ef204e2cb3e137d4f7da570a7efe1c21"
 dependencies = [
  "aead 0.5.2",
+ "aws-lc-rs",
  "base64 0.22.1",
  "bitfield-struct",
  "blake2",
@@ -2871,7 +2858,6 @@ dependencies = [
  "either",
  "eyre",
  "futures",
- "hex",
  "hmac 0.12.1",
  "ip_network",
  "ip_network_table",
@@ -2880,10 +2866,10 @@ dependencies = [
  "maybenot",
  "nix 0.31.3",
  "parking_lot 0.12.5",
+ "portable-atomic",
  "rand 0.9.5",
  "rand_chacha 0.9.0",
  "rand_core 0.6.4",
- "ring 0.17.14",
  "socket2 0.6.5",
  "thiserror 1.0.69",
  "tokio",
@@ -3039,6 +3025,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3078,6 +3073,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69fe1fcf8b4278d860ad0548329f892a3631fb63f82574df68275f34cdbe0ffa"
 dependencies = [
  "hashbrown 0.12.3",
+]
+
+[[package]]
+name = "heapless"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
 ]
 
 [[package]]
@@ -3216,15 +3221,6 @@ dependencies = [
  "tokio",
  "tokio-util 0.7.18",
  "tracing",
-]
-
-[[package]]
-name = "hkdf"
-version = "0.12.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7"
-dependencies = [
- "hmac 0.12.1",
 ]
 
 [[package]]
@@ -4307,6 +4303,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "managed"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ca88d725a0a943b096803bd34e73a4437208b6077654cc4ecb2947a5f91618d"
+
+[[package]]
 name = "markup5ever"
 version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4373,16 +4375,6 @@ dependencies = [
  "rand_distr",
  "serde",
  "sha256",
-]
-
-[[package]]
-name = "md-5"
-version = "0.10.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
-dependencies = [
- "cfg-if",
- "digest 0.10.7",
 ]
 
 [[package]]
@@ -4566,8 +4558,8 @@ dependencies = [
 
 [[package]]
 name = "mullvad-masque-proxy"
-version = "0.1.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+version = "0.0.0"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4579,8 +4571,7 @@ dependencies = [
  "log",
  "quinn",
  "rustls 0.23.31",
- "rustls-pki-types",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "thiserror 2.0.21",
  "tokio",
  "typed-builder",
@@ -4625,30 +4616,28 @@ dependencies = [
 
 [[package]]
 name = "netlink-packet-core"
-version = "0.8.2"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b897d7bd4f0af82e68d40d0344cf37e97f9c97ddf74a098de3e4da05e96ca395"
-dependencies = [
- "paste",
-]
+checksum = "2d6e2daf9a8c2e21302714706860a0e6be02e03d17294ecc66b354ea7d4059dd"
 
 [[package]]
 name = "netlink-packet-route"
-version = "0.30.0"
+version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be8919612f6028ab4eacbbfe1234a9a43e3722c6e0915e7ff519066991905092"
+checksum = "59d48ffc8b73a506e1ff0878528c72668f2bfbc3d875b6be890a96be5d0d5576"
 dependencies = [
  "bitflags 2.13.2",
  "libc",
  "log",
  "netlink-packet-core",
+ "zerocopy",
 ]
 
 [[package]]
 name = "netlink-proto"
-version = "0.12.2"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93af8261786086024cd5e96e0a991dd65ced07bbf7c233a487bbc96b971d5539"
+checksum = "97e03ae6247c6cdb499e8f14e98c72b83954d85822b687056e3a21150b438f2b"
 dependencies = [
  "bytes",
  "futures-channel",
@@ -4661,9 +4650,9 @@ dependencies = [
 
 [[package]]
 name = "netlink-sys"
-version = "0.8.8"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd6c30ed10fa69cc491d491b85cc971f6bdeb8e7367b7cde2ee6cc878d583fae"
+checksum = "c99d38e00b420df49e940fe0826e667c3dad82ac68eb4c2bbf754c1c14a83a10"
 dependencies = [
  "bytes",
  "futures-util",
@@ -5870,18 +5859,6 @@ dependencies = [
 
 [[package]]
 name = "polyval"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d1fe60d06143b2430aa532c94cfe9e29783047f06c0d7fd359a9a51b729fa25"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.7",
- "opaque-debug",
- "universal-hash 0.5.1",
-]
-
-[[package]]
-name = "polyval"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0fa31d631f2b2cb2a544d0aa321ce847a94764d701ca2becc411138b93d49cd"
@@ -6705,9 +6682,9 @@ checksum = "21efba391745f92fc14a5cccb008e711a1a3708d8dacd2e69d88d5de513c117a"
 
 [[package]]
 name = "rtnetlink"
-version = "0.21.0"
+version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc19f84f710fa2f337617f9bc0400260a94224bde7bae28fd8879f3771ca5784"
+checksum = "90f60a3ee149005c5819e03e3d73ba4a470bc18b52b0c8422cfe1bea2cae63c6"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6717,7 +6694,7 @@ dependencies = [
  "netlink-proto",
  "netlink-sys",
  "nix 0.30.1",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -6801,7 +6778,6 @@ checksum = "c0ebcbd2f03de0fc1122ad9bb24b127a5a6cd51d72604a3f3c50ac459762b6cc"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
- "ring 0.17.14",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -7487,7 +7463,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_urlencoded",
- "shadowsocks-crypto 0.8.0",
+ "shadowsocks-crypto",
  "socket2 0.6.5",
  "spin 0.12.3",
  "thiserror 2.0.21",
@@ -7500,39 +7476,20 @@ dependencies = [
 
 [[package]]
 name = "shadowsocks-crypto"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d038a3d17586f1c1ab3c1c3b9e4d5ef8fba98fb3890ad740c8487038b2e2ca5"
-dependencies = [
- "aes 0.8.4",
- "aes-gcm 0.10.3",
- "camellia 0.1.0",
- "cfg-if",
- "chacha20 0.9.1",
- "chacha20poly1305 0.10.1",
- "ctr 0.9.2",
- "hkdf 0.12.4",
- "md-5 0.10.6",
- "rand 0.9.5",
- "sha1 0.10.5",
-]
-
-[[package]]
-name = "shadowsocks-crypto"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b404a62ebea5003f44b9a2748dee7555c5f9ae39896508e466a2a91ee6fa5df5"
 dependencies = [
- "aes 0.9.4",
- "aes-gcm 0.11.1",
+ "aes",
+ "aes-gcm",
  "aws-lc-rs",
- "camellia 0.2.1",
+ "camellia",
  "cfg-if",
  "chacha20 0.10.2",
  "chacha20poly1305 0.11.0",
- "ctr 0.10.1",
- "hkdf 0.13.0",
- "md-5 0.11.0",
+ "ctr",
+ "hkdf",
+ "md-5",
  "rand 0.10.4",
  "sha1 0.11.0",
 ]
@@ -7618,6 +7575,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
+name = "smoltcp"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5f73d40463bba65efc9adc6370b56df76d563cc46e2482bba58351b4afb7535e"
+dependencies = [
+ "bitflags 1.3.2",
+ "byteorder",
+ "cfg-if",
+ "defmt 0.3.101",
+ "heapless",
+ "managed",
+]
+
+[[package]]
 name = "socket2"
 version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7625,16 +7596,6 @@ checksum = "64a4a911eed85daf18834cfaa86a79b7d266ff93ff5ba14005426219480ed662"
 dependencies = [
  "libc",
  "winapi",
-]
-
-[[package]]
-name = "socket2"
-version = "0.5.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e22376abed350d73dd1cd119b57ffccad95b4e585a7cda43e286245ce23c0678"
-dependencies = [
- "libc",
- "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -8048,7 +8009,7 @@ checksum = "7b2093cf4c8eb1e67749a6762251bc9cd836b6fc171623bd0a9d324d37af2417"
 [[package]]
 name = "talpid-cgroup"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "anyhow",
  "log",
@@ -8059,7 +8020,7 @@ dependencies = [
 [[package]]
 name = "talpid-core"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8086,10 +8047,11 @@ dependencies = [
  "rand 0.9.5",
  "serde",
  "serde_json",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "talpid-cgroup",
  "talpid-dbus",
  "talpid-dns",
+ "talpid-error",
  "talpid-macos",
  "talpid-net",
  "talpid-platform-metadata",
@@ -8101,6 +8063,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tun 0.5.5",
+ "wfp",
  "widestring 1.2.1",
  "windows 0.62.2",
  "windows-registry 0.6.1",
@@ -8112,12 +8075,12 @@ dependencies = [
 [[package]]
 name = "talpid-dbus"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "dbus",
  "libc",
  "log",
- "serde",
+ "resolv-conf",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -8125,19 +8088,18 @@ dependencies = [
 [[package]]
 name = "talpid-dns"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "futures",
  "inotify",
  "log",
  "nix 0.31.3",
- "once_cell",
  "parking_lot 0.12.5",
  "resolv-conf",
  "system-configuration 0.7.0",
  "talpid-dbus",
+ "talpid-error",
  "talpid-routing",
- "talpid-types",
  "talpid-windows",
  "thiserror 2.0.21",
  "tokio",
@@ -8149,9 +8111,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "talpid-error"
+version = "0.0.0"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "talpid-macos"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "anyhow",
  "libc",
@@ -8162,20 +8132,35 @@ dependencies = [
 [[package]]
 name = "talpid-net"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "libc",
  "log",
  "nix 0.31.3",
- "socket2 0.5.10",
- "talpid-types",
+ "socket2 0.6.5",
+ "talpid-error",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "talpid-netstack"
+version = "0.0.0"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+dependencies = [
+ "bytes",
+ "either",
+ "gotatun",
+ "log",
+ "smoltcp",
+ "tokio",
+ "tokio-util 0.7.18",
+ "zerocopy",
 ]
 
 [[package]]
 name = "talpid-platform-metadata"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "rs-release",
  "talpid-dbus",
@@ -8186,7 +8171,7 @@ dependencies = [
 [[package]]
 name = "talpid-routing"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "bitflags 2.13.2",
  "futures",
@@ -8196,10 +8181,10 @@ dependencies = [
  "log",
  "netlink-packet-core",
  "netlink-packet-route",
- "netlink-sys",
  "nix 0.31.3",
  "rtnetlink",
  "system-configuration 0.7.0",
+ "talpid-error",
  "talpid-types",
  "talpid-windows",
  "thiserror 2.0.21",
@@ -8211,13 +8196,18 @@ dependencies = [
 [[package]]
 name = "talpid-tunnel"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "cfg-if",
  "futures",
  "ipnetwork 0.21.1",
  "jnix",
  "log",
+ "netlink-packet-core",
+ "netlink-packet-route",
+ "netlink-sys",
+ "rtnetlink",
+ "talpid-error",
  "talpid-routing",
  "talpid-types",
  "talpid-windows",
@@ -8225,46 +8215,47 @@ dependencies = [
  "tokio",
  "tun 0.8.14",
  "windows-sys 0.61.2",
+ "wintun-bindings",
 ]
 
 [[package]]
 name = "talpid-tunnel-config-client"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "gotatun",
  "hyper-util",
+ "ipnetwork 0.21.1",
  "log",
  "ml-kem",
- "nix 0.31.3",
  "pqcrypto-hqc",
  "pqcrypto-traits",
  "prost 0.14.6",
  "rand_core 0.6.4",
  "sha2",
+ "talpid-netstack",
  "talpid-types",
+ "thiserror 2.0.21",
  "tokio",
  "tonic 0.14.9",
  "tonic-prost",
  "tonic-prost-build",
  "tower 0.5.3",
- "windows-sys 0.61.2",
  "zeroize",
 ]
 
 [[package]]
 name = "talpid-types"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "base64 0.22.1",
  "ipnetwork 0.21.1",
  "itertools 0.14.0",
  "jnix",
- "log",
  "safelog",
  "serde",
- "shadowsocks-crypto 0.6.2",
+ "shadowsocks-crypto",
  "thiserror 2.0.21",
  "x25519-dalek",
  "zeroize",
@@ -8273,12 +8264,12 @@ dependencies = [
 [[package]]
 name = "talpid-windows"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "futures",
  "log",
- "socket2 0.5.10",
- "talpid-types",
+ "socket2 0.6.5",
+ "talpid-error",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
 ]
@@ -8286,7 +8277,7 @@ dependencies = [
 [[package]]
 name = "talpid-wireguard"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "async-trait",
  "bitflags 1.3.2",
@@ -8306,9 +8297,10 @@ dependencies = [
  "parking_lot 0.12.5",
  "rand 0.9.5",
  "rtnetlink",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "surge-ping",
  "talpid-dbus",
+ "talpid-error",
  "talpid-net",
  "talpid-routing",
  "talpid-tunnel",
@@ -8318,6 +8310,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
+ "tokio-util 0.7.18",
  "tun 0.8.14",
  "tunnel-obfuscation",
  "widestring 1.2.1",
@@ -9568,15 +9561,18 @@ dependencies = [
 [[package]]
 name = "tunnel-obfuscation"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.6#c1d8b33dc849d90e639d85f24daf47b39e21956a"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
 dependencies = [
  "async-trait",
+ "blake2",
+ "bytes",
  "futures",
+ "gotatun",
  "log",
  "mullvad-masque-proxy",
- "nix 0.31.3",
  "rand 0.9.5",
  "shadowsocks",
+ "talpid-net",
  "talpid-types",
  "thiserror 2.0.21",
  "tokio",
@@ -9619,7 +9615,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "udp-over-tcp"
 version = "0.4.0"
-source = "git+https://github.com/mullvad/udp-over-tcp?rev=5c6d8f44a5aa12ed9bb4ae51dd17e5e22e5ec303#5c6d8f44a5aa12ed9bb4ae51dd17e5e22e5ec303"
+source = "git+https://github.com/mullvad/udp-over-tcp?rev=06e6438d3a2537786efde7185f5675ce5e38d45e#06e6438d3a2537786efde7185f5675ce5e38d45e"
 dependencies = [
  "err-context",
  "futures",
@@ -10474,6 +10470,16 @@ name = "weezl"
 version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
+
+[[package]]
+name = "wfp"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f0382780f5db1e7101e69eb4f9b5950463e75c115967e805bef66968786c97c"
+dependencies = [
+ "log",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "which"

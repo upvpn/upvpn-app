@@ -83,6 +83,8 @@ async fn generate_parameter(db: DatabaseConnection) -> Result<TunnelParameters, 
                 .parse()
                 .map_err(|e| format!("failed to parse server ipv4 in vpn session model: {e:?}"))?,
             ipv6_gateway: None,
+            // those of the allowed ips of the peer: all traffic
+            routes: None,
             #[cfg(target_os = "linux")]
             fwmark: Some(upvpn_types::TUNNEL_FWMARK),
         },
