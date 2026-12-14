@@ -112,11 +112,11 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
           Source="../../.upvpn/mullvadvpn-app/dist-assets/binaries/x86_64-pc-windows-msvc/wintun/wintun.dll" />
       </Component>
 
-      <Component Id="mullvadwireguard.dll" Guid="{A564CD5D-F48B-42D7-99E2-481D580F3D45}">
+      <Component Id="wireguard.dll" Guid="{1E81E4BA-4CEF-4649-9A45-6F209CF6BB0B}">
         <File
-          Id="mullvadwireguard.dll"
+          Id="wireguard.dll"
           KeyPath="yes"
-          Source="../../.upvpn/mullvadvpn-app/dist-assets/binaries/x86_64-pc-windows-msvc/wireguard-nt/mullvad-wireguard.dll" />
+          Source="../../.upvpn/mullvadvpn-app/dist-assets/binaries/x86_64-pc-windows-msvc/wireguard-nt/wireguard.dll" />
       </Component>
 
       <Component Id="upvpnui.exe" Guid="{EBA0EABE-215D-4800-B690-83928B7C593A}">
