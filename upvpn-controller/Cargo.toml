@@ -15,7 +15,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 parity-tokio-ipc = "0.9.0"
 prost = "0.14"
 prost-types = "0.14"
-thiserror = "1.0"
+thiserror = "2"
 tokio = { version = "1.34", features = ["net"] }
 tonic = "0.14"
 tonic-prost = "0.14"
@@ -25,7 +25,7 @@ upvpn-types = {path = "../upvpn-types"} # grpc types to upvpn-types conversions
 chrono = { version = "0.4.31", features = ["serde"] }
 
 [target.'cfg(unix)'.dependencies]
-nix = "0.26.2"
+nix = { version = "0.32", features = ["user", "fs", "signal"] }
 tokio-stream = { version = "0.1.12", features = ["net"] }
 
 [dev-dependencies]
