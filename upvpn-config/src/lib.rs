@@ -26,6 +26,7 @@ static CONFIG_DIR: OnceCell<PathBuf> = OnceCell::new();
 static LOG_DIR: OnceCell<PathBuf> = OnceCell::new();
 static SOCKET_PATH: OnceCell<PathBuf> = OnceCell::new();
 const CONFIG_FILENAME: &str = "upvpn.conf.toml";
+pub const DB_FILENAME: &str = "upvpn.db";
 
 pub fn config() -> &'static Config {
     #[cfg(windows)]
@@ -104,7 +105,11 @@ impl Config {
     }
 
     pub fn db_url(&self) -> String {
-        format!("sqlite://{}/upvpn.db?mode=rwc", self.db_dir().display())
+        format!(
+            "sqlite://{}/{}?mode=rwc",
+            self.db_dir().display(),
+            DB_FILENAME
+        )
     }
 
     pub fn rest_api_host_port(&self) -> &str {
