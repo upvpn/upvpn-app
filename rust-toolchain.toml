@@ -1,0 +1,4 @@
+[toolchain]
+# The version the mullvadvpn-app fork builds with at the tag the talpid crates are taken from
+# (its rust-toolchain.toml): keep the two the same when moving to another tag.
+channel = "1.97.1"
