@@ -14,6 +14,10 @@ accepted = [
     "Apache-2.0 WITH LLVM-exception",
     "BSL-1.0",
     "Zlib",
+    "GPL-3.0-or-later",
+    "Unicode-3.0",
+    "0BSD",
+    "CDLA-Permissive-2.0",
 ]
 
 workarounds = [
