@@ -1,0 +1,54 @@
+{
+  "productName": "upvpn",
+  "mainBinaryName": "upvpn-ui",
+  "bundle": {
+    "targets": [
+      "deb",
+      "rpm"
+    ],
+    "shortDescription": "UpVPN",
+    "longDescription": "A Modern Serverless VPN",
+    "publisher": "upvpn LLC",
+    "homepage": "https://upvpn.app",
+    "license": "GPL-3.0",
+    "linux": {
+      "deb": {
+        "section": "net",
+        "depends": [
+          "libnftnl11",
+          "libmnl0",
+          "libdbus-1-3"
+        ],
+        "desktopTemplate": "../../upvpn-packages/linux/upvpn.desktop",
+        "files": {
+          "/usr/bin/upvpn": "../../target/package/linux/upvpn",
+          "/opt/upvpn/upvpn-daemon": "../../target/package/linux/upvpn-daemon",
+          "/opt/upvpn/upvpn-oss-licenses.html": "../../upvpn-packages/upvpn-oss-licenses.html",
+          "/usr/lib/systemd/system/upvpn-daemon.service": "../../upvpn-packages/linux/upvpn-daemon.service"
+        },
+        "preInstallScript": "../../upvpn-packages/linux/scripts/preinst.sh",
+        "postInstallScript": "../../upvpn-packages/linux/scripts/postinst.sh",
+        "preRemoveScript": "../../upvpn-packages/linux/scripts/prerm.sh",
+        "postRemoveScript": "../../upvpn-packages/linux/scripts/postrm.sh"
+      },
+      "rpm": {
+        "depends": [
+          "libnftnl",
+          "libmnl",
+          "dbus-libs"
+        ],
+        "desktopTemplate": "../../upvpn-packages/linux/upvpn.desktop",
+        "files": {
+          "/usr/bin/upvpn": "../../target/package/linux/upvpn",
+          "/opt/upvpn/upvpn-daemon": "../../target/package/linux/upvpn-daemon",
+          "/opt/upvpn/upvpn-oss-licenses.html": "../../upvpn-packages/upvpn-oss-licenses.html",
+          "/usr/lib/systemd/system/upvpn-daemon.service": "../../upvpn-packages/linux/upvpn-daemon.service"
+        },
+        "preInstallScript": "../../upvpn-packages/linux/scripts/preinst.sh",
+        "postInstallScript": "../../upvpn-packages/linux/scripts/postinst.sh",
+        "preRemoveScript": "../../upvpn-packages/linux/scripts/prerm.sh",
+        "postRemoveScript": "../../upvpn-packages/linux/scripts/postrm.sh"
+      }
+    }
+  }
+}

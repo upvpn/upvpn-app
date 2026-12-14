@@ -7,9 +7,10 @@ UPSTREAM_REPO = "git@github.com:upvpn/mullvadvpn-app.git"
 UPSTREAM_REV = "2026.7-beta1"
 UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
 RUSTUP_HOST = { script = ["rustup show | rg host | awk '{print $3}'"] }
-APP_VERSION = { script = ["grep version upvpn-packages/Cargo.toml | cut -d '\"' -f2"]}
+APP_VERSION = { script = ["grep '^version' upvpn-packages/Cargo.toml | cut -d '\"' -f2"]}
 TARGET = { script = ["echo ${RUSTUP_HOST}"], condition = { env_not_set = ["TARGET"] } }
-STRIP = {script = ["([ ${TARGET} = \"aarch64-unknown-linux-gnu\" ] && echo \"--no-strip\") || echo \"--strip\""]}
+# architecture of the Linux packages and of the image they are built in: amd64 or arm64
+LINUX_ARCH = { script = ["uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/"], condition = { env_not_set = ["LINUX_ARCH"] } }
 
 
 [tasks.release-build]
@@ -17,38 +18,18 @@ workspace = false
 command = "cargo"
 args = ["build", "--release", "--target", "${TARGET}"]
 
-[tasks.deb]
+[tasks.linux-binaries]
 workspace = false
-command = "cargo"
-args = ["deb", "-p", "upvpn-packages", "--target", "${TARGET}", "${STRIP}", "${@}"]
-dependencies = ["oss", "ui"]
-
-[tasks.rpm]
-workspace = false
-command = "cargo"
-args = ["generate-rpm", "-p", "upvpn-packages", "--target", "${TARGET}", "${@}"]
-dependencies = ["oss", "ui", "release-build", "strip"]
-
-[tasks.rpm-no-build]
-workspace = false
-command = "cargo"
-args = ["generate-rpm", "-p", "upvpn-packages", "--target", "${TARGET}", "${@}"]
-dependencies = ["ui", "strip"]
-
-[tasks.strip]
-workspace = false
+script_runner = "sh"
 script = '''
-CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-target}
-
-if [ "${STRIP:-}" = "--strip" ]; then
-    for file in upvpn upvpn-ui upvpn-daemon
-    do
-        output="${CARGO_TARGET_DIR}/${TARGET}/release/${file}"
-        if [ -f "${output}" ]; then
-            strip "${output}"
-        fi
-    done
-fi
+#!/usr/bin/env bash
+set -eu
+# The daemon and the CLI, which the Tauri bundler puts in the packages as files
+# (upvpn-ui/src-tauri/tauri.linux.conf.json). The bundler builds the app itself.
+cargo build --release -p upvpn-daemon -p upvpn-cli
+target_dir=$(cargo metadata --no-deps --format-version 1 | jq -r .target_directory)
+mkdir -p target/package/linux
+cp "${target_dir}/release/upvpn" "${target_dir}/release/upvpn-daemon" target/package/linux/
 '''
 
 [tasks.pkg]
@@ -166,21 +147,20 @@ npm run build
 [tasks.volumes-for-build]
 workspace = false
 script = '''
-docker volume rm upvpn-app-builder || true
+docker volume rm upvpn-app-builder-${LINUX_ARCH} || true
 docker volume create upvpn-app-builder-cargo-git
 docker volume create upvpn-app-builder-cargo-registry
-docker volume create upvpn-app-builder-cargo-target
-docker volume create upvpn-app-builder-go
-docker volume create upvpn-app-builder
+docker volume create upvpn-app-builder-cargo-target-${LINUX_ARCH}
+docker volume create upvpn-app-builder-${LINUX_ARCH}
 '''
 
 [tasks.clear-and-copy-source]
 workspace = false
 script = '''
 
-docker run --rm -v ${PWD}:/source \
-    -v upvpn-app-builder:/build \
-    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG} \
+docker run --rm --platform linux/${LINUX_ARCH} -v ${PWD}:/source \
+    -v upvpn-app-builder-${LINUX_ARCH}:/build \
+    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH} \
         cp -r \
         /source/upvpn-assets \
         /source/upvpn-cli \
@@ -195,14 +175,17 @@ docker run --rm -v ${PWD}:/source \
         /source/upvpn-ui \
         /source/Cargo.toml \
         /source/Cargo.lock \
+        /source/rust-toolchain.toml \
         /source/about.toml \
         /source/Makefile.toml \
         /source/.dockerignore \
         /build/
 
-docker run --rm  \
-    -v upvpn-app-builder:/build \
-    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG} chown -R root:root .
+# node modules of the host are of another platform, and the staged binaries may be
+docker run --rm --platform linux/${LINUX_ARCH} \
+    -v upvpn-app-builder-${LINUX_ARCH}:/build \
+    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH} \
+        sh -c "rm -rf upvpn-ui/node_modules upvpn-ui/dist target && chown -R root:root ."
 '''
 
 [tasks.builder-shell]
@@ -212,25 +195,34 @@ args = [
     "run",
     "--rm",
     "-it",
+    "--platform", "linux/${LINUX_ARCH}",
     "-v", "upvpn-app-builder-cargo-git:/root/.cargo/git",
     "-v", "upvpn-app-builder-cargo-registry:/root/.cargo/registry",
-    "-v", "upvpn-app-builder-cargo-target:/root/.cargo/target",
-    "-v", "upvpn-app-builder-go:/root/go",
-    "-v", "upvpn-app-builder:/build",
-    # To clone github repo using ssh
+    "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
+    "-v", "upvpn-app-builder-${LINUX_ARCH}:/build",
+    # To clone the fork, a private repository, using ssh
     "-v", "${HOME}/.ssh:/root/.ssh",
-    "-e", "CARGO_NET_GIT_FETCH_WITH_CLI=true",
-    "-e", "TARGET=${TARGET}",
     # tag created by builder task
-    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}",
+    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "bash"
 ]
 dependencies = ["volumes-for-build", "clear-and-copy-source"]
 
 [tasks.linux-packages]
 workspace = false
-# only need to build once for packaging both
-dependencies = ["deb", "rpm-no-build"]
+script_runner = "sh"
+script = '''
+#!/usr/bin/env bash
+set -eu
+# deb and rpm for the architecture of this machine, made by the Tauri bundler
+cd upvpn-ui
+npm ci
+npm run tauri -- build --config "{\"version\": \"${APP_VERSION}\"}" ${@}
+target_dir=$(cargo metadata --no-deps --format-version 1 | jq -r .target_directory)
+echo "Output:"
+ls "${target_dir}"/release/bundle/deb/*.deb "${target_dir}"/release/bundle/rpm/*.rpm
+'''
+dependencies = ["oss", "linux-binaries"]
 
 [tasks.build-in-container]
 workspace = false
@@ -239,20 +231,17 @@ args = [
     "run",
     "--rm",
     "-it",
+    "--platform", "linux/${LINUX_ARCH}",
     "-v", "upvpn-app-builder-cargo-git:/root/.cargo/git",
     "-v", "upvpn-app-builder-cargo-registry:/root/.cargo/registry",
-    "-v", "upvpn-app-builder-cargo-target:/root/.cargo/target",
-    "-v", "upvpn-app-builder-go:/root/go",
-    "-v", "upvpn-app-builder:/build",
-    # To clone github repo using ssh
+    "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
+    "-v", "upvpn-app-builder-${LINUX_ARCH}:/build",
+    # To clone the fork, a private repository, using ssh
     "-v", "${HOME}/.ssh:/root/.ssh",
-    "-e", "CARGO_NET_GIT_FETCH_WITH_CLI=true",
-    "-e", "TARGET=${TARGET}",
     # tag created by builder task
-    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}",
+    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "cargo",
     "make",
-    "-e", "TARGET=${TARGET}",
     "linux-packages",
 ]
 dependencies = ["volumes-for-build", "clear-and-copy-source"]
@@ -260,8 +249,7 @@ dependencies = ["volumes-for-build", "clear-and-copy-source"]
 [tasks.output-dir]
 workspace = false
 script = '''
-echo "TARGET: ${TARGET}"
-mkdir -p ${PWD}/dist/${TARGET}
+mkdir -p ${PWD}/dist/linux-${LINUX_ARCH}
 '''
 
 [tasks.linux]
@@ -270,14 +258,13 @@ command = "docker"
 args = [
     "run",
     "--rm",
-    "-it",
-    "-v", "upvpn-app-builder-cargo-target:/root/.cargo/target",
+    "--platform", "linux/${LINUX_ARCH}",
+    "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
     "-v", "${PWD}/dist:/dist",
     # tag created by builder task
-    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}",
-    "cp", "-r",
-    "/root/.cargo/target/${TARGET}/debian", "/root/.cargo/target/${TARGET}/generate-rpm",
-    "/dist/${TARGET}",
+    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
+    "sh", "-c",
+    "cp /root/.cargo/target/release/bundle/deb/*.deb /root/.cargo/target/release/bundle/rpm/*.rpm /dist/linux-${LINUX_ARCH}/",
 ]
 dependencies = ["output-dir", "build-in-container"]
 
