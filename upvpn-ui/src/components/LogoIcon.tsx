@@ -1,5 +1,5 @@
 import React from "react";
-import { ReactComponent as Logo } from "../assets/upvpn.svg";
+import Logo from "../assets/upvpn.svg?react";
 
 const LogoIcon = () => (
   <div className="bg-white dark:bg-black rounded-xl p-2">

@@ -14,7 +14,7 @@ import AccountContext, {
 import { toast } from "react-hot-toast";
 import Navbar from "../components/Navbar";
 import { MdKeyboardArrowRight, MdOpenInNew } from "react-icons/md";
-import { ReactComponent as Logo } from "../assets/upvpn.svg";
+import Logo from "../assets/upvpn.svg?react";
 
 const EMAIL_MAX_LENGTH = 34;
 
