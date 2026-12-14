@@ -27,23 +27,7 @@ stop_daemon_and_ui() {
     fi
 }
 
-create_exclusion_group() {
-    # Create a group for upvpn-exclusion
-    UPVPN_EXCLUSION_GROUP="upvpn-exclusion"
-    if ! dscl . -list /Groups | grep $UPVPN_EXCLUSION_GROUP; then
-    dscl . -create /Groups/$UPVPN_EXCLUSION_GROUP \
-        || echo "FAILED TO CREATE $UPVPN_EXCLUSION_GROUP GROUP"
-    fi
-    if ! dscl . -read /Groups/$UPVPN_EXCLUSION_GROUP | grep PrimaryGroupID; then
-    UPVPN_EXCLUSION_GID=$(( RANDOM ))
-    dscl . -append /Groups/$UPVPN_EXCLUSION_GROUP PrimaryGroupID $UPVPN_EXCLUSION_GID \
-        && echo "Created upvpn-exclusion group with gid $UPVPN_EXCLUSION_GID" \
-        || echo "FAILED TO CREATE 'upvpn-exclusion' group"
-    fi
-}
-
 main() {
-    create_exclusion_group
     stop_daemon_and_ui
 }
 
