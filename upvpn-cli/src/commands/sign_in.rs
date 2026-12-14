@@ -24,7 +24,7 @@ impl RunCommand for SignIn {
                 .interact_text()?,
         };
 
-        if !validator::validate_email(&email) {
+        if !validator::ValidateEmail::validate_email(&email) {
             return Err(CliError::InvalidArgument(format!(
                 "\"{email}\" is not a valid email"
             )));

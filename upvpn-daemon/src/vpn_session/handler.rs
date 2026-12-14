@@ -215,32 +215,27 @@ impl<P: TokenProvider + 'static> VpnSessionService<P> {
         token_provider: impl TokenProvider + 'static,
         end_session: EndSession,
     ) -> Result<Ended, VpnSessionError> {
-        let bf = backoff::ExponentialBackoffBuilder::new()
-            .with_max_elapsed_time(Some(Duration::from_secs(15)))
-            .build();
+        use backon::Retryable;
+
+        // from half a second, half as long again each time, for 15 seconds in all
+        let backoff = backon::ExponentialBuilder::default()
+            .with_min_delay(Duration::from_millis(500))
+            .with_factor(1.5)
+            .with_jitter()
+            .without_max_times()
+            .with_total_delay(Some(Duration::from_secs(15)));
 
         let api = ServerApi::new(token_provider);
 
-        backoff::future::retry(bf, || async {
-            let ended = api
-                .end_session(&end_session)
+        (|| async {
+            api.end_session(&end_session)
                 .await
                 .map_err(VpnSessionError::Api)
-                .map_err(|err| {
-                    // asked again only when no answer came: any other error is the
-                    // server's answer and asking again does not change it
-                    if err.is_unanswered() {
-                        backoff::Error::Transient {
-                            err,
-                            retry_after: None,
-                        }
-                    } else {
-                        backoff::Error::Permanent(err)
-                    }
-                })?;
-
-            Ok(ended)
         })
+        .retry(backoff)
+        // asked again only when no answer came: any other error is the server's answer
+        // and asking again does not change it
+        .when(|err| err.is_unanswered())
         .await
     }
 
