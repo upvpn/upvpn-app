@@ -25,7 +25,7 @@ UPVPN_DAEMON_PLIST=$(cat <<-PLIST
         <string>app.upvpn.daemon</string>
         <key>ProgramArguments</key>
         <array>
-            <string>${INSTALL_DIR}/upvpn.app/Contents/Resources/upvpn-daemon</string>
+            <string>${INSTALL_DIR}/UpVPN Desktop.app/Contents/Resources/upvpn-daemon</string>
         </array>
         <key>UserName</key>
         <string>root</string>
@@ -53,7 +53,7 @@ launch_daemon() {
 
 sym_link() {
     mkdir -p /usr/local/bin
-    ln -sf "${INSTALL_DIR}/upvpn.app/Contents/Resources/upvpn" /usr/local/bin/upvpn
+    ln -sf "${INSTALL_DIR}/UpVPN Desktop.app/Contents/Resources/upvpn" /usr/local/bin/upvpn
 }
 
 # Opens the app that preinstall quit, for the user at the console. An update the app
@@ -75,7 +75,7 @@ open_app_again() {
         return 0
     fi
 
-    launchctl asuser "${uid}" sudo -u "${user}" open "${INSTALL_DIR}/upvpn.app" \
+    launchctl asuser "${uid}" sudo -u "${user}" open "${INSTALL_DIR}/UpVPN Desktop.app" \
         || echo "Failed to open the app again"
 }
 

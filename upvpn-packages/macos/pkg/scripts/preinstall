@@ -38,8 +38,28 @@ stop_daemon_and_ui() {
     fi
 }
 
+# Up to 1.1.0 the app was installed as upvpn.app, the name the app of the Mac App Store,
+# UpVPN.app, has on a file system that does not tell the case of letters: whichever of the
+# two was installed first kept the other out. It is removed for UpVPN Desktop.app, and
+# only if it is this app: the one of the App Store, found by the same path, is left.
+remove_app_of_old_name() {
+    local old_app="${INSTALL_DIR}/upvpn.app"
+    local identifier
+    if [[ ! -d "${old_app}" ]]; then
+        return 0
+    fi
+    identifier=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
+        "${old_app}/Contents/Info.plist" 2>/dev/null || true)
+    if [[ "${identifier}" == "app.upvpn.macos" ]]; then
+        rm -rf "${old_app}" || echo "Failed to remove ${old_app}"
+    else
+        echo "${old_app} is not this app (${identifier}), left as it is"
+    fi
+}
+
 main() {
     stop_daemon_and_ui
+    remove_app_of_old_name
 }
 
 main "$@"

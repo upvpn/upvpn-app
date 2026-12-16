@@ -161,7 +161,7 @@ impl Config {
         return PathBuf::from_str("/opt/upvpn/upvpn-oss-licenses.html").unwrap();
         #[cfg(target_os = "macos")]
         return PathBuf::from_str(
-            "/Applications/upvpn.app/Contents/Resources/upvpn-oss-licenses.html",
+            "/Applications/UpVPN Desktop.app/Contents/Resources/upvpn-oss-licenses.html",
         )
         .unwrap();
         #[cfg(target_os = "windows")]
@@ -176,7 +176,7 @@ impl Config {
         #[cfg(target_os = "linux")]
         return "/usr/share/icons/hicolor/32x32/apps/upvpn.png";
         #[cfg(target_os = "macos")]
-        return "/Applications/upvpn.app/Contents/Resources/icon.icns";
+        return "/Applications/UpVPN Desktop.app/Contents/Resources/icon.icns";
         #[cfg(target_os = "windows")]
         return "";
     }

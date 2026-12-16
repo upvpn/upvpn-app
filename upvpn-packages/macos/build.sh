@@ -7,12 +7,12 @@ VERSION=${1:-latest}
 mkdir -p ./packages
 
 declare -a BINARIES=(
-    "./pkg/root/Applications/upvpn.app/Contents/Resources/upvpn"
-    "./pkg/root/Applications/upvpn.app/Contents/Resources/upvpn-daemon"
-    "./pkg/root/Applications/upvpn.app/Contents/MacOS/upvpn-ui"
+    "./pkg/root/Applications/UpVPN Desktop.app/Contents/Resources/upvpn"
+    "./pkg/root/Applications/UpVPN Desktop.app/Contents/Resources/upvpn-daemon"
+    "./pkg/root/Applications/UpVPN Desktop.app/Contents/MacOS/upvpn-ui"
 )
 
-sd "APP_VERSION" "${VERSION}" ./pkg/root/Applications/upvpn.app/Contents/Info.plist
+sd "APP_VERSION" "${VERSION}" "./pkg/root/Applications/UpVPN Desktop.app/Contents/Info.plist"
 sd "APP_VERSION" "${VERSION}" ./pkg/Distribution
 
 
@@ -33,6 +33,7 @@ pkgbuild  \
     --version "${VERSION}" \
     --scripts "./pkg/scripts" \
     --root "./pkg/root/Applications" \
+    --component-plist "./pkg/component.plist" \
     ./packages/app.upvpn.macos.pkg
 
 productbuild \

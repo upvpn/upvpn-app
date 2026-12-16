@@ -44,12 +44,14 @@ workspace = false
 script = '''
 tempdir=$(mktemp -d 2>/dev/null || mktemp -d -t 'mytmpdir')
 cp -R upvpn-packages/macos ${tempdir}
-cp upvpn-assets/icons/icon.icns ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp upvpn-packages/upvpn-oss-licenses.html ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp target/${TARGET}/release/upvpn ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp target/${TARGET}/release/upvpn-daemon ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp target/${TARGET}/release/upvpn-ui ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/MacOS
-rm ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/MacOS/.gitkeep
+# "UpVPN Desktop": the app of the Mac App Store is UpVPN.app
+app="${tempdir}/macos/pkg/root/Applications/UpVPN Desktop.app"
+cp upvpn-assets/icons/icon.icns "${app}/Contents/Resources"
+cp upvpn-packages/upvpn-oss-licenses.html "${app}/Contents/Resources"
+cp target/${TARGET}/release/upvpn "${app}/Contents/Resources"
+cp target/${TARGET}/release/upvpn-daemon "${app}/Contents/Resources"
+cp target/${TARGET}/release/upvpn-ui "${app}/Contents/MacOS"
+rm "${app}/Contents/MacOS/.gitkeep"
 pushd ${tempdir}/macos
 ./build.sh "${APP_VERSION}"
 popd
