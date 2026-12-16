@@ -53,7 +53,38 @@ sudo apt install build-essential \
 TODO
 
 ### Windows
-TODO
+
+- Install Git Bash (all commands are run in this bash terminal): https://git-scm.com/install/windows
+- In Visual Studio 2022, From (Tools -> Get tools and features) install "Desktop development with C++"
+- Setup for Tauri & UI:
+
+```sh
+cargo install tauri-cli --version "^2.0.0" --locked
+winget install Volta.Volta # then restart shell
+volta setup # then restart shell
+volta install node@22.21.1
+cd upvpn-ui && npm i
+# With this "cargo tauri dev" should run the UI
+```
+
+- Setup for MSI:
+
+Install Wix: https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm
+
+- Setup PATH
+
+In `~/.bashrc`
+```sh
+export PATH="$PATH:/c/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin:/c/Program Files (x86)/WiX Toolset v3.14/bin"
+```
+
+- Setup for Daemon:
+```sh
+cargo make cargo-config
+cargo make setupupstream
+cargo make winfw
+```
+
 
 ## Build Debian and RPM packages
 

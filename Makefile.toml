@@ -11,8 +11,8 @@ APP_VERSION = { script = ["grep '^version' upvpn-packages/Cargo.toml | cut -d '\
 TARGET = { script = ["echo ${RUSTUP_HOST}"], condition = { env_not_set = ["TARGET"] } }
 # Windows, x86_64-pc-windows-msvc or aarch64-pc-windows-msvc: the architecture as the installer
 # names it, and the platform of the Visual Studio solution of winfw
-WIN_ARCH = { script = ["case ${TARGET} in aarch64*) echo arm64;; *) echo x64;; esac"] }
-WINFW_PLATFORM = { script = ["case ${TARGET} in aarch64*) echo ARM64;; *) echo x64;; esac"] }
+WIN_ARCH = { script = ["sh -c \"case ${TARGET} in aarch64*) echo arm64;; *) echo x64;; esac\""] }
+WINFW_PLATFORM = { script = ["sh -c \"case ${TARGET} in aarch64*) echo ARM64;; *) echo x64;; esac\""] }
 # architecture of the Linux packages and of the image they are built in: amd64 or arm64
 LINUX_ARCH = { script = ["uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/"], condition = { env_not_set = ["LINUX_ARCH"] } }
 
@@ -25,6 +25,7 @@ args = ["build", "--release", "--target", "${TARGET}"]
 [tasks.linux-binaries]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
@@ -61,23 +62,27 @@ dependencies = ["oss", "ui", "release-build"]
 [tasks.setupupstream]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
+set -e
 mkdir -p ${UPSTREAM_REPO_PATH}
 
 if [ ! -d ${UPSTREAM_REPO_PATH}/.git ]; then
     git clone ${UPSTREAM_REPO} ${UPSTREAM_REPO_PATH}
-    cd ${UPSTREAM_REPO_PATH} && git submodule update --init && cd -
 fi
 
 cd ${UPSTREAM_REPO_PATH}
 git fetch --all --tags
 git checkout ${UPSTREAM_REV}
+# after the checkout: the submodules, and their commits, are those of the revision
+git submodule update --init
 '''
 
 [tasks.winfw]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
@@ -96,6 +101,7 @@ dependencies = ["oss", "cargo-config", "setupupstream", "ui", "winfw", "release-
 [tasks.windows-sign]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
@@ -109,6 +115,7 @@ set -eu
 [tasks.only-msi]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 cd upvpn-packages/windows
@@ -122,6 +129,7 @@ light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn-${WIN_ARCH}-$
 [tasks.sign-msi]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
@@ -135,9 +143,12 @@ dependencies = ["windows", "windows-sign", "only-msi", "sign-msi"]
 [tasks.cargo-config]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
-root_dir=$(pwd)
+set -e
+# a path that rustc and link.exe take: C:/... in Git Bash, where pwd alone gives /c/...
+root_dir=$(pwd -W 2>/dev/null || pwd)
 mkdir -p ${root_dir}/.cargo
 cp ${root_dir}/upvpn-packages/cargo-config.toml ${root_dir}/.cargo/config.toml
 sd __REPO_ROOT__ "${root_dir}" ${root_dir}/.cargo/config.toml
@@ -146,8 +157,10 @@ sd __REPO_ROOT__ "${root_dir}" ${root_dir}/.cargo/config.toml
 [tasks.ui]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
+set -e
 cd upvpn-ui
 npm install
 npm run build
@@ -220,6 +233,7 @@ dependencies = ["volumes-for-build", "clear-and-copy-source"]
 [tasks.linux-packages]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
@@ -287,6 +301,7 @@ cargo tauri icon -o ../upvpn-assets/icons  ../upvpn-assets/app-icon.png
 [tasks.oss]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
