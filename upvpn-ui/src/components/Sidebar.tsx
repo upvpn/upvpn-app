@@ -8,8 +8,11 @@ import LocationContext, {
 import DedicatedServerContext, {
   DedicatedServerContextInterface,
 } from "../context/DedicatedServerContext";
+import { LocationTier } from "../lib/types";
+import { availableTiers } from "../lib/util";
 import Segmented from "./ui/Segmented";
 import LocationsPanel from "./LocationsPanel";
+import TierFilter from "./TierFilter";
 import ServersPanel from "./ServersPanel";
 
 const TABS: { value: SidebarTab; label: string }[] = [
@@ -24,7 +27,7 @@ function Sidebar() {
   const { sidebarTab, setSidebarTab, toggleSidebar, searchFocusRequest } =
     useLayout();
 
-  const { loadingLocations, getLocations } = useContext(
+  const { loadingLocations, locations, getLocations } = useContext(
     LocationContext
   ) as LocationContextInterface;
 
@@ -41,6 +44,25 @@ function Sidebar() {
       searchField.current?.select();
     }
   }, [searchFocusRequest]);
+
+  // the locations can be narrowed to those of one tier; a tier is worth
+  // filtering by only when there is more than one
+  const [tierFilter, setTierFilter] = useState<LocationTier | undefined>();
+  const tiers = availableTiers(locations);
+  const tierKey = tiers.join(",");
+
+  // the tier filtered by is gone from the list, as when free locations are no
+  // longer offered: back to all of them, not to an empty list with no filter
+  // to clear. Not while the list is empty, as it is before it is fetched.
+  useEffect(() => {
+    if (
+      tierFilter !== undefined &&
+      tierKey.length > 0 &&
+      !tierKey.split(",").includes(tierFilter)
+    ) {
+      setTierFilter(undefined);
+    }
+  }, [tierKey, tierFilter]);
 
   const onServers = sidebarTab === "servers";
   const refreshing = onServers ? loadingServers : loadingLocations;
@@ -62,6 +84,13 @@ function Sidebar() {
           <PanelLeft size={18} strokeWidth={1.75} />
         </button>
         <div data-tauri-drag-region className="h-full flex-1" />
+        {!onServers && tiers.length > 1 && (
+          <TierFilter
+            tiers={tiers}
+            value={tierFilter}
+            onChange={setTierFilter}
+          />
+        )}
         <button
           type="button"
           className="icon-btn"
@@ -137,7 +166,7 @@ function Sidebar() {
         {onServers ? (
           <ServersPanel search={search} />
         ) : (
-          <LocationsPanel search={search} />
+          <LocationsPanel search={search} tier={tierFilter} />
         )}
       </div>
     </div>

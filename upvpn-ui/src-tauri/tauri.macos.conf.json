@@ -4,7 +4,7 @@
       {
         "fullscreen": false,
         "title": "UpVPN",
-        "width": 720,
+        "width": 680,
         "height": 660,
         "minWidth": 400,
         "minHeight": 600,
@@ -14,7 +14,7 @@
         "hiddenTitle": true,
         "trafficLightPosition": {
           "x": 16,
-          "y": 18
+          "y": 26
         },
         "useHttpsScheme": true
       }

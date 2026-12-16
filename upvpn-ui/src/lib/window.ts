@@ -10,8 +10,8 @@ import { isTauri } from "./platform";
 // panes is never narrower than CENTER_MIN_WIDTH, and is CENTER_WIDTH wide in
 // the window as it opens. Same as "minWidth" and "width" of tauri.conf.json.
 export const PANE_WIDTH = 300;
-export const CENTER_MIN_WIDTH = 380;
-export const CENTER_WIDTH = 420;
+export const CENTER_MIN_WIDTH = 360;
+export const CENTER_WIDTH = 380;
 const WINDOW_MIN_WIDTH = 400;
 
 // how long the webview is given to lay out again after the window was resized

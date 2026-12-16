@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { SearchX } from "lucide-react";
-import { Location } from "../lib/types";
+import { Location, LocationTier } from "../lib/types";
 import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
@@ -10,6 +10,7 @@ import VpnStatusContext, {
 import {
   isVpnInProgress,
   locationMatches,
+  locationTierName,
   SESSION_ACTIVE_MESSAGE,
 } from "../lib/util";
 import LocationRow from "./LocationRow";
@@ -42,10 +43,12 @@ const countriesOf = (locations: Location[]): Country[] => {
 
 type Props = {
   search: string;
+  // only the locations of this tier, when given
+  tier?: LocationTier;
 };
 
 // the locations by country, to pick one from
-function LocationsPanel({ search }: Props) {
+function LocationsPanel({ search, tier }: Props) {
   const { loadingLocations, locations } = useContext(
     LocationContext
   ) as LocationContextInterface;
@@ -56,10 +59,12 @@ function LocationsPanel({ search }: Props) {
 
   const listEnabled = !isVpnInProgress(vpnStatus);
 
-  const filtered =
-    search.length > 0
-      ? locations.filter((location) => locationMatches(location, search))
-      : locations;
+  const filtered = locations.filter((location) => {
+    return (
+      (tier === undefined || location.price?.tier === tier) &&
+      (search.length === 0 || locationMatches(location, search))
+    );
+  });
 
   if (locations.length === 0) {
     if (loadingLocations) {
@@ -79,8 +84,14 @@ function LocationsPanel({ search }: Props) {
         title="No Results"
         message={
           <>
-            No location matching "
-            {search.length > 24 ? search.slice(0, 24).concat("…") : search}"
+            No {tier !== undefined ? `${locationTierName(tier)} ` : ""}location
+            {search.length > 0 && (
+              <>
+                {" "}
+                matching "
+                {search.length > 24 ? search.slice(0, 24).concat("…") : search}"
+              </>
+            )}
           </>
         }
       />

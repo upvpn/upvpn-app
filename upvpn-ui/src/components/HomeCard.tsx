@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { DateTime } from "luxon";
-import { Server, ShieldCheck, ShieldOff } from "lucide-react";
+import { Server } from "lucide-react";
 import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
@@ -14,6 +14,7 @@ import { VpnStatus } from "../lib/types";
 import { defaultLocation } from "../lib/util";
 import { isDedicatedLocation } from "../lib/dedicated";
 import LocationSelector from "./LocationSelector";
+import Shield from "./ui/Shield";
 import Switch from "./ui/Switch";
 import Timer from "./Timer";
 
@@ -82,16 +83,9 @@ function HomeCard() {
     ? servers.find((server) => server.code === location?.code)?.name
     : undefined;
 
-  const Shield = connected ? ShieldCheck : ShieldOff;
-
   return (
     <section className="relative flex shrink-0 flex-col items-center rounded-card bg-group px-6 py-9">
-      <Shield
-        size={84}
-        strokeWidth={1.25}
-        className={connected ? "text-ok" : "text-fg"}
-        aria-hidden="true"
-      />
+      <Shield on={connected} />
 
       <div className="capsule mt-4" role="status">
         {message}

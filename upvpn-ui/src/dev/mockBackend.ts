@@ -14,6 +14,7 @@ import {
     DedicatedOffering,
     DedicatedServer,
     Location,
+    LocationTier,
     Notification,
     UserPlan,
     VpnStatus,
@@ -28,7 +29,7 @@ const location = (
     city: string,
     state_code: string | undefined,
     estimate: number,
-    premium: boolean = false
+    tier: LocationTier = "standard"
 ): Location => ({
     code,
     country,
@@ -37,7 +38,7 @@ const location = (
     city_code: code,
     state_code,
     estimate,
-    price: { per_gb: 4, per_hour: 2, tier: premium ? "premium" : "standard" },
+    price: { per_gb: 4, per_hour: 2, tier },
     is_default: code === "us_va_ashburn",
 });
 
@@ -47,9 +48,9 @@ const LOCATIONS: Location[] = [
     location("us_il_chicago", "United States of America", "US", "Chicago", "IL", 5),
     location("us_tx_dallas", "United States of America", "US", "Dallas", "TX", 5),
     location("us_ca_fremont", "United States of America", "US", "Fremont", "CA", 60),
-    location("us_or_hillsboro", "United States of America", "US", "Hillsboro", "OR", 60),
+    location("us_or_hillsboro", "United States of America", "US", "Hillsboro", "OR", 60, "free"),
     location("us_hi_honolulu", "United States of America", "US", "Honolulu", "HI", 60),
-    location("us_ia_iowa", "United States of America", "US", "Iowa", undefined, 60, true),
+    location("us_ia_iowa", "United States of America", "US", "Iowa", undefined, 60, "premium"),
     location("us_mo_kansas", "United States of America", "US", "Kansas City", "MO", 60),
     location("us_nv_vegas", "United States of America", "US", "Las Vegas", "NV", 60),
     location("us_ca_la", "United States of America", "US", "Los Angeles", "CA", 5),
@@ -60,14 +61,14 @@ const LOCATIONS: Location[] = [
     location("gb_london", "United Kingdom", "GB", "London", undefined, 5),
     location("gb_manchester", "United Kingdom", "GB", "Manchester", undefined, 60),
     location("fr_paris", "France", "FR", "Paris", undefined, 60),
-    location("nl_amsterdam", "Netherlands", "NL", "Amsterdam", undefined, 5),
+    location("nl_amsterdam", "Netherlands", "NL", "Amsterdam", undefined, 5, "free"),
     location("in_mumbai", "India", "IN", "Mumbai", undefined, 60),
     location("in_bangalore", "India", "IN", "Bangalore", undefined, 60),
     location("sg_singapore", "Singapore", "SG", "Singapore", undefined, 5),
     location("jp_tokyo", "Japan", "JP", "Tokyo", undefined, 60),
     location("au_melbourne", "Australia", "AU", "Melbourne", undefined, 60),
     location("au_sydney", "Australia", "AU", "Sydney", undefined, 60),
-    location("br_saopaulo", "Brazil", "BR", "Sao Paulo", undefined, 60, true),
+    location("br_saopaulo", "Brazil", "BR", "Sao Paulo", undefined, 60, "premium"),
 ];
 
 const RECENT = ["us_ny_nyc", "de_frankfurt", "au_melbourne", "sg_singapore"];

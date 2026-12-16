@@ -1,5 +1,5 @@
 import { NavigateFunction } from "react-router-dom";
-import { VpnStatus, Location, UiError, Code } from "./types";
+import { VpnStatus, Location, LocationTier, UiError, Code } from "./types";
 import toast from "react-hot-toast";
 import { error as logError, info } from "@tauri-apps/plugin-log";
 import { type } from '@tauri-apps/plugin-os';
@@ -180,6 +180,27 @@ export const defaultLocation = (locations: Location[]): undefined | Location => 
 
 export const isPremiumLocation = (location: Location): boolean => {
     return location.price?.tier === "premium";
+}
+
+// the tiers of locations, in the order they are offered to filter by
+const LOCATION_TIERS: LocationTier[] = ["free", "standard", "premium"];
+
+export const locationTierName = (tier: LocationTier): string => {
+    switch (tier) {
+        case "free":
+            return "Free";
+        case "standard":
+            return "Standard";
+        case "premium":
+            return "Premium";
+    }
+}
+
+// The tiers there is a location of, so that a filter offers only those.
+export const availableTiers = (locations: Location[]): LocationTier[] => {
+    return LOCATION_TIERS.filter((tier) => {
+        return locations.some((location) => location.price?.tier === tier);
+    });
 }
 
 // same status, compared by value: the one from an event and the one from a
