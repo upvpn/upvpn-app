@@ -57,8 +57,8 @@ mkdir -p target/pkg
 # of what is built, which is not always what it is built on: the updater of the app is given
 # the package by this name (upvpn-packages/update-manifest.sh)
 case ${TARGET} in aarch64*) AARCH=arm64 ;; x86_64*) AARCH=x86_64 ;; *) AARCH=$(uname -m) ;; esac
-cp ${tempdir}/macos/upvpn-${APP_VERSION}.pkg target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg
-echo "Output: target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg"
+cp ${tempdir}/macos/UpVPN-${APP_VERSION}.pkg target/pkg/UpVPN-${APP_VERSION}-${AARCH}.pkg
+echo "Output: target/pkg/UpVPN-${APP_VERSION}-${AARCH}.pkg"
 rm -r ${tempdir}
 '''
 dependencies = ["oss", "ui", "release-build"]
@@ -127,7 +127,7 @@ set -eu
 # an installer for arm64 takes WiX 3.14 or later
 candle -ext WixUtilExtension -dAppVersion=${APP_VERSION} -dTarget=${TARGET} \
     -dWinfwPlatform=${WINFW_PLATFORM} -out upvpn.wixobj -arch ${WIN_ARCH} upvpn.wsx
-light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn-${WIN_ARCH}-${APP_VERSION}.msi upvpn.wixobj
+light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out UpVPN-${WIN_ARCH}-${APP_VERSION}.msi upvpn.wixobj
 '''
 
 [tasks.sign-msi]
@@ -137,7 +137,7 @@ script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
-./upvpn-packages/windows/sign.sh upvpn-packages/windows/upvpn-${WIN_ARCH}-${APP_VERSION}.msi
+./upvpn-packages/windows/sign.sh upvpn-packages/windows/UpVPN-${WIN_ARCH}-${APP_VERSION}.msi
 '''
 
 [tasks.msi]
@@ -246,6 +246,13 @@ cd upvpn-ui
 npm ci
 npm run tauri -- build --config "{\"version\": \"${APP_VERSION}\"}" ${@}
 target_dir=$(cargo metadata --no-deps --format-version 1 | jq -r .target_directory)
+# The bundler names the files after the name of the package, upvpn, which stays as it is:
+# the files are UpVPN_<version>_<arch>.deb and UpVPN-<version>-<release>.<arch>.rpm
+for package in "${target_dir}"/release/bundle/deb/upvpn_*.deb "${target_dir}"/release/bundle/rpm/upvpn-*.rpm; do
+    [ -f "${package}" ] || continue
+    name=$(basename "${package}")
+    mv -f "${package}" "$(dirname "${package}")/UpVPN${name#upvpn}"
+done
 echo "Output:"
 ls "${target_dir}"/release/bundle/deb/*.deb "${target_dir}"/release/bundle/rpm/*.rpm
 '''

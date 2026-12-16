@@ -158,8 +158,8 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
         <ServiceInstall
           Type="ownProcess"
           Name="upvpnDaemonService"
-          DisplayName="upvpn Daemon Service"
-          Description="upvpn Daemon manages VPN sessions on device"
+          DisplayName="UpVPN Daemon Service"
+          Description="UpVPN Daemon manages VPN sessions on device"
           Start="auto"
           Arguments="--service"
           ErrorControl="normal"
@@ -187,7 +187,7 @@ https://github.com/mozilla-mobile/mozilla-vpn-client/blob/main/windows/installer
     <!--
       Features
     -->
-    <Feature Id="upvpnFeature" Title="upvpn" Level="1">
+    <Feature Id="upvpnFeature" Title="UpVPN" Level="1">
       <ComponentGroupRef Id="upvpnCliComponents" />
       <ComponentGroupRef Id="upvpnComponents" />
     </Feature>

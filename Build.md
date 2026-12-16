@@ -129,7 +129,7 @@ cargo make -e TARGET=aarch64-pc-windows-msvc msi
 cargo make -e TARGET=x86_64-pc-windows-msvc msi
 ```
 
-The installer is `upvpn-packages/windows/upvpn-<x64|arm64>-<version>.msi`. An installer for
+The installer is `upvpn-packages/windows/UpVPN-<x64|arm64>-<version>.msi`. An installer for
 arm64 takes WiX 3.14 or later.
 
 To codesign for distribution:
@@ -196,8 +196,8 @@ export TAURI_SIGNING_PRIVATE_KEY_PATH=~/.tauri/upvpn-update.key
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...
 
 cargo make sign-update dist/linux-amd64/*.deb dist/linux-amd64/*.rpm
-cargo make sign-update target/pkg/upvpn-<version>-<arch>.pkg
-cargo make sign-update upvpn-packages/windows/upvpn-<x64|arm64>-<version>.msi
+cargo make sign-update target/pkg/UpVPN-<version>-<arch>.pkg
+cargo make sign-update upvpn-packages/windows/UpVPN-<x64|arm64>-<version>.msi
 ```
 
 ### The manifest

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <installer-gui-script minSpecVersion="2">
-    <title>upvpn</title>
+    <title>UpVPN</title>
     <welcome file="welcome.html" mime-type="text/html"/>
     <conclusion file="conclusion.html" mime-type="text/html"/>
     <options customize="never" require-scripts="false" />
@@ -20,8 +20,8 @@
             <line choice="app.upvpn.macos"/>
         </line>
     </choices-outline>
-    <choice id="default" title="upvpn" versStr="APP_VERSION"/>
-    <choice id="app.upvpn.macos" title="upvpn" visible="false">
+    <choice id="default" title="UpVPN" versStr="APP_VERSION"/>
+    <choice id="app.upvpn.macos" title="UpVPN" visible="false">
         <pkg-ref id="app.upvpn.macos"/>
     </choice>
     <pkg-ref id="app.upvpn.macos" version="APP_VERSION" onConclusion="none" >#app.upvpn.macos.pkg</pkg-ref>

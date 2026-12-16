@@ -6,11 +6,11 @@ LOG_DIR="/var/log/upvpn"
 UPVPN_DAEMON_PLIST_PATH="/Library/LaunchDaemons/app.upvpn.daemon.plist"
 
 ask_confirmation() {
-    read -p "Are you sure you want to stop and uninstall upvpn? (y/n) "
+    read -p "Are you sure you want to stop and uninstall UpVPN? (y/n) "
     if [[ "$REPLY" =~ [Yy]$ ]]; then
-        echo "Uninstalling upvpn ..."
+        echo "Uninstalling UpVPN ..."
     else
-        echo "Thank you for keeping upvpn"
+        echo "Thank you for keeping UpVPN"
         exit 0
     fi
 }

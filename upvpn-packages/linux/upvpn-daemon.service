@@ -1,5 +1,5 @@
 [Unit]
-Description=upvpn daemon
+Description=UpVPN daemon
 Before=network-online.target
 StartLimitBurst=6
 StartLimitIntervalSec=24

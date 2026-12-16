@@ -398,7 +398,7 @@ async fn install(
         linux_package().ok_or_else(|| Error::update("This install cannot update itself."))?;
 
     blocking(move || {
-        let file_name = format!("upvpn-{}.{}", update.version, package.extension);
+        let file_name = format!("UpVPN-{}.{}", update.version, package.extension);
         let path = save_installer(&installer, &file_name).map_err(|err| {
             warn!("could not write the package of the update: {err}");
             Error::update("The update could not be saved to be installed.")

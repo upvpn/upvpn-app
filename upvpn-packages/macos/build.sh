@@ -39,13 +39,13 @@ productbuild \
     --distribution "./pkg/Distribution" \
     --resources "./pkg/Resources" \
     --package-path ./packages \
-    "upvpn-${VERSION}-unsigned.pkg"
+    "UpVPN-${VERSION}-unsigned.pkg"
 
 if [ ! -z "${INSTALLER_SIGNING_IDENTITY:-}" ]; then
     echo "Signing pkg"
     productsign \
         --sign "${INSTALLER_SIGNING_IDENTITY}" \
-        "upvpn-${VERSION}-unsigned.pkg" "upvpn-${VERSION}.pkg"
+        "UpVPN-${VERSION}-unsigned.pkg" "UpVPN-${VERSION}.pkg"
 else
-    mv "upvpn-${VERSION}-unsigned.pkg" "upvpn-${VERSION}.pkg"
+    mv "UpVPN-${VERSION}-unsigned.pkg" "UpVPN-${VERSION}.pkg"
 fi
