@@ -154,7 +154,7 @@ function ServerCard({ server, enabled }: ServerProps) {
             {server.name.length > 0 ? server.name : server.location.city}
           </div>
           <div className="flex min-w-0 items-center gap-2 text-sm text-fg-2">
-            <Flag countryCode={server.location.countryCode} width={20} />
+            <Flag countryCode={server.location.countryCode} height={14} />
             <span className="truncate">
               {locationDisplayName(location)}, {server.location.country}
             </span>

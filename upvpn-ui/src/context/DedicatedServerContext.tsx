@@ -21,6 +21,9 @@ import {
 
 // connection is freed on server a few seconds after vpn session ends
 const REFRESH_AFTER_SESSION_END_MS = 5000;
+// where a vpn session is at, for what changes on a server with it
+type SessionPhase = "connected" | "disconnected" | "changing";
+
 // stop waiting for a purchase that was never completed in browser
 const AWAIT_PURCHASE_MS = 15 * 60 * 1000;
 
@@ -101,22 +104,32 @@ export const DedicatedServerProvider = ({
     setCodesAtPurchase(servers.map((server) => server.code));
   };
 
-  // connections in use on a server change when vpn session starts or ends
-  const wasInProgress = useRef<boolean | undefined>(undefined);
+  // Connections in use on a server change when a vpn session on it starts,
+  // and when it ends: the servers are fetched once for each. Not while the
+  // session is set up or ended, when the answer would be the same as before.
+  const phase: SessionPhase =
+    vpnStatus.type === "Connected"
+      ? "connected"
+      : vpnStatus.type === "Disconnected"
+      ? "disconnected"
+      : "changing";
+  const lastPhase = useRef<SessionPhase | undefined>(undefined);
+  // the selection cannot change during a session: it is where the session is
+  const onDedicated = selected !== undefined && isDedicatedLocation(selected);
   useEffect(() => {
-    const previous = wasInProgress.current;
-    wasInProgress.current = inProgress;
-    if (previous === undefined || previous === inProgress) {
+    const previous = lastPhase.current;
+    lastPhase.current = phase;
+    if (previous === undefined || previous === phase || !onDedicated) {
       return;
     }
 
-    getServers();
-
-    if (!inProgress) {
+    if (phase === "connected") {
+      getServers();
+    } else if (phase === "disconnected") {
       const timeout = setTimeout(getServers, REFRESH_AFTER_SESSION_END_MS);
       return () => clearTimeout(timeout);
     }
-  }, [inProgress]);
+  }, [phase]);
 
   // selected server which is gone or can no longer be used: clearing the
   // selection falls back to default location

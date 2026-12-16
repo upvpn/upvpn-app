@@ -14,12 +14,17 @@ const urlOfCountry = new Map<string, string>(
 
 type Props = {
   countryCode: string;
-  // in pixels, height follows: flags are 3 by 2
-  width?: number;
+  // in pixels and even, width follows: flags are 3 by 2
+  height?: number;
 };
 
-function Flag({ countryCode, width = 22 }: Props) {
-  const height = Math.round((width * 2) / 3);
+// The box of a flag is 3 by 2 in whole pixels, set by style and not left to
+// the image: WebKit draws an SVG image in a box of whole pixels, so in one a
+// fraction of a pixel too flat (15 by 22, or the "height: auto" that Tailwind
+// gives an image) the flag is drawn narrower than its box, with a margin on
+// each side.
+function Flag({ countryCode, height = 16 }: Props) {
+  const width = (height * 3) / 2;
   const url = urlOfCountry.get(countryCode.toUpperCase());
 
   if (url === undefined) {
@@ -33,8 +38,7 @@ function Flag({ countryCode, width = 22 }: Props) {
     <img
       className="flag"
       src={url}
-      width={width}
-      height={height}
+      style={{ width, height }}
       alt=""
       draggable={false}
     />

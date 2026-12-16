@@ -69,7 +69,7 @@ function LocationSelector() {
       }
       title="Change location"
     >
-      <Flag countryCode={location.country_code} width={24} />
+      <Flag countryCode={location.country_code} height={18} />
       <span className="truncate text-md font-semibold">
         {locationDisplayName(location)}
       </span>

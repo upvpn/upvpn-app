@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { toast } from "react-hot-toast";
 import { RefreshCw } from "lucide-react";
 import { DateTime } from "luxon";
-import Sheet from "../components/ui/Sheet";
+import Sheet, { SheetButton } from "../components/ui/Sheet";
 import Spinner from "../components/ui/Spinner";
 import { PurchasePlan, UiError, UserPlan } from "../lib/types";
 import { handleError } from "../lib/util";
@@ -20,6 +20,10 @@ const dollars = (cents: number): string => {
   const sign = cents < 0 ? "-" : "";
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
 };
+
+// a refresh asked for is shown for at least this long: an answer which comes
+// at once would otherwise look like nothing happened
+const REFRESH_SHOWN_MS = 600;
 
 // $25 and not $25.00
 const wholeDollars = (cents: number): string => {
@@ -134,6 +138,7 @@ function Plan() {
   const [errored, setErrored] = useState(false);
   const [selected, setSelected] = useState<PurchasePlan | undefined>(undefined);
   const [purchasing, setPurchasing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // the balance can be added to on every plan: on the yearly plan it pays for
   // premium locations. The yearly plan is offered to those who are not on it.
@@ -150,6 +155,20 @@ function Plan() {
       handleError(error, navigate);
     }
     setLoading(false);
+  };
+
+  // asked for by the user, after a purchase or an upgrade in the browser: what
+  // is shown stays until the plan is fetched again
+  const refresh = async () => {
+    if (refreshing) {
+      return;
+    }
+    setRefreshing(true);
+    await Promise.all([
+      loadUserPlan(),
+      new Promise((resolve) => setTimeout(resolve, REFRESH_SHOWN_MS)),
+    ]);
+    setRefreshing(false);
   };
 
   useEffect(() => {
@@ -222,6 +241,20 @@ function Plan() {
       title="Plan"
       width={440}
       onClose={() => navigate("/")}
+      actions={
+        <SheetButton
+          onClick={refresh}
+          disabled={loading || refreshing}
+          aria-label="Refresh plan"
+          title="Refresh"
+        >
+          <RefreshCw
+            size={14}
+            strokeWidth={2.25}
+            className={refreshing ? "spin" : ""}
+          />
+        </SheetButton>
+      }
       footer={
         loaded ? (
           <div className="flex flex-col gap-2">
