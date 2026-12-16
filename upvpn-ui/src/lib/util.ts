@@ -172,14 +172,12 @@ export const send_desktop_notification = async (message: string): Promise<boolea
 }
 
 export const defaultLocation = (locations: Location[]): undefined | Location => {
-    // the one the API marks, when it marks one
-    const marked = locations.find((value) => value.is_default === true);
-    if (marked !== undefined) {
-        return marked;
+    // any of those the API marks, when it marks some: otherwise the first
+    const marked = locations.filter((value) => value.is_default === true);
+    if (marked.length > 0) {
+        return marked[Math.floor(Math.random() * marked.length)];
     }
-    return locations.find((value) => {
-        return value.city.includes("Ashburn") || value.city.includes("Hillsboro");
-    })
+    return locations[0];
 }
 
 export const isPremiumLocation = (location: Location): boolean => {

@@ -1,20 +1,16 @@
 use upvpn_types::location::Location;
 
-use crate::{error::Error, state::AppState};
+use crate::error::Error;
 
+/// Locations as the API lists them now: which are offered, their estimate and their price
+/// change, so they are asked for each time and the UI keeps the last answer
 #[tauri::command]
-pub async fn locations(state: tauri::State<'_, AppState>) -> Result<Vec<Location>, Error> {
-    let mut guard = state.lock().await;
+pub async fn locations() -> Result<Vec<Location>, Error> {
+    let mut client = upvpn_controller::new_grpc_client()
+        .await
+        .map_err(|_| Error::DaemonIsOffline)?;
 
-    if guard.locations.is_empty() {
-        let mut client = upvpn_controller::new_grpc_client()
-            .await
-            .map_err(|_| Error::DaemonIsOffline)?;
-        // cache locations
-        guard.locations = client.get_locations(()).await?.into_inner().into();
-    }
-
-    Ok(guard.locations.clone())
+    Ok(client.get_locations(()).await?.into_inner().into())
 }
 
 #[tauri::command]

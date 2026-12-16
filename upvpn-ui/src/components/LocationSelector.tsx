@@ -8,7 +8,6 @@ import VpnStatusContext, {
 } from "../context/VpnStatusContext";
 import { useLayout } from "../context/LayoutContext";
 import {
-  defaultLocation,
   isVpnInProgress,
   locationDisplayName,
 } from "../lib/util";
@@ -30,11 +29,12 @@ function LocationSelector() {
 
   const { showSidebar } = useLayout();
 
-  const location = selected ? selected : defaultLocation(locations);
+  // a default one is selected as soon as locations are loaded
+  const location = selected;
 
   if (!location) {
-    // when locations are loading display spinner
-    if (loadingLocations) {
+    // when locations are loading, or one is about to be selected, display spinner
+    if (loadingLocations || locations.length > 0) {
       return (
         <div className="flex h-10 items-center text-fg-2">
           <Spinner size={20} />

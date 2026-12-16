@@ -11,14 +11,22 @@ import NotificationContext, {
 import DedicatedServerContext, {
   DedicatedServerContextInterface,
 } from "../context/DedicatedServerContext";
-import { getLocationFromVpnStatus, isVpnInProgress } from "../lib/util";
+import {
+  defaultLocation,
+  getLocationFromVpnStatus,
+  isVpnInProgress,
+} from "../lib/util";
+import { isDedicatedLocation } from "../lib/dedicated";
 import HomeCard from "../components/HomeCard";
 import RecentLocations from "../components/RecentLocations";
+
+const LOCATIONS_REFRESH_MS = 5 * 60 * 1000;
 
 // What is between the panes: the VPN and the recent locations. It is shown as
 // long as the user is signed in, and loads what the panes and itself show.
 function Home() {
   const {
+    selected,
     setLocation,
     getLocations,
     locations,
@@ -42,9 +50,15 @@ function Home() {
     getVpnStatus();
   }, []);
 
-  // locations are loaded here for the sidebar too
+  // locations are loaded here for the sidebar too, and again from time to
+  // time: which are offered, their estimate and their price change
   useEffect(() => {
     getLocations();
+    const interval = setInterval(
+      () => getLocations(true),
+      LOCATIONS_REFRESH_MS
+    );
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -61,14 +75,36 @@ function Home() {
     getRecentLocations();
   }, [vpnStatus]);
 
+  // The selected location. That of the session while there is one, even when
+  // it is no longer offered. Otherwise one which is offered: the selection as
+  // locations have it now, or a default one when nothing is selected or the
+  // selection is no longer offered.
   useEffect(() => {
-    if (vpnStatus !== undefined) {
-      const locationFromStatus = getLocationFromVpnStatus(vpnStatus, locations);
-      if (locationFromStatus != undefined) {
-        setLocation(locationFromStatus);
-      }
+    const locationFromStatus = getLocationFromVpnStatus(vpnStatus, locations);
+    if (locationFromStatus !== undefined) {
+      setLocation(locationFromStatus);
+      return;
     }
-  }, [vpnStatus]);
+    if (locations.length === 0) {
+      // not loaded: nothing to tell whether the selection is offered
+      return;
+    }
+    if (selected === undefined) {
+      setLocation(defaultLocation(locations));
+      return;
+    }
+    if (isDedicatedLocation(selected)) {
+      // not among locations: settled with the dedicated servers
+      return;
+    }
+    const current = locations.find((l) => l.code === selected.code);
+    if (current === undefined) {
+      setLocation(defaultLocation(locations));
+    } else if (current !== selected) {
+      // estimate and price as of now
+      setLocation(current);
+    }
+  }, [vpnStatus, locations, selected]);
 
   // recent locations which are still offered
   let filteredRecentLocations = [];

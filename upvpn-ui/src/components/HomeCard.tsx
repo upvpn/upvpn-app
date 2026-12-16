@@ -11,7 +11,6 @@ import DedicatedServerContext, {
   DedicatedServerContextInterface,
 } from "../context/DedicatedServerContext";
 import { VpnStatus } from "../lib/types";
-import { defaultLocation } from "../lib/util";
 import { isDedicatedLocation } from "../lib/dedicated";
 import LocationSelector from "./LocationSelector";
 import Shield from "./ui/Shield";
@@ -62,22 +61,21 @@ function HomeCard() {
 
   // a session being set up or ended is left to finish
   const switchChecked = connected || progress !== undefined;
-  const switchEnabled = connected || (off && locations.length > 0);
+  const switchEnabled = connected || (off && selected !== undefined);
 
   const onSwitch = () => {
     if (connected) {
       const location = selected ? selected : locations[0];
       disconnect(location);
     } else if (off) {
-      const location = selected ? selected : defaultLocation(locations);
-      if (location) {
-        connect(location);
+      if (selected) {
+        connect(selected);
       }
     }
   };
 
   // name is known only when dedicated servers are fetched
-  const location = selected ? selected : defaultLocation(locations);
+  const location = selected;
   const dedicated = isDedicatedLocation(location);
   const serverName = dedicated
     ? servers.find((server) => server.code === location?.code)?.name

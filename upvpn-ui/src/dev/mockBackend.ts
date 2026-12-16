@@ -73,7 +73,13 @@ const LOCATIONS: Location[] = [
     location("br_saopaulo", "Brazil", "BR", "Sao Paulo", undefined, 60, "premium"),
 ];
 
-const RECENT = ["us_ny_nyc", "de_frankfurt", "au_melbourne", "sg_singapore"];
+const RECENT = [
+    "us_ny_nyc",
+    "de_frankfurt",
+    "gb_london",
+    "au_melbourne",
+    "sg_singapore",
+];
 
 const server = (
     code: string,

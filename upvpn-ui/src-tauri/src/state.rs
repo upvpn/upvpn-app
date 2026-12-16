@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
-use upvpn_types::{location::Location, vpn_session::VpnStatus};
+use upvpn_types::vpn_session::VpnStatus;
 
 use crate::{event_forwarder::EventForwarderHandler, system_tray::update_system_tray};
 
@@ -11,7 +11,6 @@ pub type AppState = Arc<tokio::sync::Mutex<UiState>>;
 #[derive(Debug)]
 pub struct UiState {
     pub event_fwd_handler: Option<EventForwarderHandler>,
-    pub locations: Vec<Location>,
     pub vpn_status: Option<VpnStatus>,
     pub window_visible: bool,
     pub google_sign_in_cancel: Option<CancellationToken>,
@@ -21,7 +20,6 @@ impl Default for UiState {
     fn default() -> Self {
         Self {
             event_fwd_handler: Default::default(),
-            locations: Default::default(),
             vpn_status: None,
             window_visible: true,
             google_sign_in_cancel: None,

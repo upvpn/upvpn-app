@@ -95,7 +95,7 @@ function Sidebar() {
           type="button"
           className="icon-btn"
           disabled={refreshing}
-          onClick={onServers ? getServers : getLocations}
+          onClick={onServers ? getServers : () => getLocations()}
           aria-label="Refresh"
           title={onServers ? "Refresh servers" : "Refresh locations"}
         >
