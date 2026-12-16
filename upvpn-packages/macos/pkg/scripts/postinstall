@@ -8,6 +8,8 @@ set -euo pipefail
 INSTALL_DIR="/Applications"
 LOG_DIR="/var/log/upvpn"
 UPVPN_DAEMON_PLIST_PATH="/Library/LaunchDaemons/app.upvpn.daemon.plist"
+# left by preinstall when it quit the app
+REOPEN_APP_MARKER="/var/run/app.upvpn.reopen"
 
 mkdir -p $LOG_DIR
 chmod 755 $LOG_DIR
@@ -54,9 +56,33 @@ sym_link() {
     ln -sf "${INSTALL_DIR}/upvpn.app/Contents/Resources/upvpn" /usr/local/bin/upvpn
 }
 
+# Opens the app that preinstall quit, for the user at the console. An update the app
+# installs itself counts on it: the app opened this package and was quit by it.
+open_app_again() {
+    if [[ ! -f "${REOPEN_APP_MARKER}" ]]; then
+        return 0
+    fi
+    rm -f "${REOPEN_APP_MARKER}"
+
+    local user uid
+    user=$(stat -f%Su /dev/console 2>/dev/null || true)
+    # root owns the console when nobody is logged in at it
+    if [[ -z "${user}" || "${user}" == "root" ]]; then
+        return 0
+    fi
+    uid=$(id -u "${user}" 2>/dev/null || true)
+    if [[ -z "${uid}" ]]; then
+        return 0
+    fi
+
+    launchctl asuser "${uid}" sudo -u "${user}" open "${INSTALL_DIR}/upvpn.app" \
+        || echo "Failed to open the app again"
+}
+
 main() {
     launch_daemon
     sym_link
+    open_app_again
 }
 
 main "$@"

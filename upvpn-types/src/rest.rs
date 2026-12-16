@@ -194,6 +194,11 @@ pub struct CheckoutUrl {
     pub url: String,
 }
 
+/// GET: the updates of the desktop app, as the static JSON of the Tauri updater: one version,
+/// and under "platforms" the url and the signature of its installer for each of
+/// {linux,darwin,windows}-{x86_64,aarch64}-{deb,rpm,pkg,msi}
+pub const DESKTOP_UPDATE_MANIFEST_PATH: &str = "/api/v1/desktop-update/latest.json";
+
 /// GET: the latest released version of the desktop app, to tell the user of an update
 pub const LATEST_APP_VERSION_PATH: &str = "/api/v1/latest-app-version";
 

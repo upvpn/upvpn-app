@@ -14,6 +14,7 @@ import DedicatedCatalog from "./pages/DedicatedCatalog";
 import Refer from "./pages/Refer";
 import { NotificationProvider } from "./context/NotificationContext";
 import { AccountProvider } from "./context/AccountContext";
+import { UpdateProvider } from "./context/UpdateContext";
 import NotificationDialog from "./components/NotificationDialog";
 
 function App() {
@@ -24,26 +25,28 @@ function App() {
           <DedicatedServerProvider>
             <NotificationProvider>
               <AccountProvider>
-                <Routes>
-                  <Route element={<ProtectedRoute />}>
-                    {/* Home with its panes is at every path here: the others
+                <UpdateProvider>
+                  <Routes>
+                    <Route element={<ProtectedRoute />}>
+                      {/* Home with its panes is at every path here: the others
                         show a sheet over it */}
-                    <Route element={<Shell />}>
-                      <Route path="/" element={null} />
-                      <Route path="/help" element={<Help />} />
-                      <Route path="/plan" element={<Plan />} />
-                      <Route
-                        path="/dedicated-servers"
-                        element={<DedicatedCatalog />}
-                      />
-                      <Route path="/refer" element={<Refer />} />
+                      <Route element={<Shell />}>
+                        <Route path="/" element={null} />
+                        <Route path="/help" element={<Help />} />
+                        <Route path="/plan" element={<Plan />} />
+                        <Route
+                          path="/dedicated-servers"
+                          element={<DedicatedCatalog />}
+                        />
+                        <Route path="/refer" element={<Refer />} />
+                      </Route>
                     </Route>
-                  </Route>
-                  <Route path="/daemon-offline" element={<DaemonOffline />} />
-                  <Route path="/sign-in" element={<SignIn />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-                <NotificationDialog />
+                    <Route path="/daemon-offline" element={<DaemonOffline />} />
+                    <Route path="/sign-in" element={<SignIn />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                  <NotificationDialog />
+                </UpdateProvider>
               </AccountProvider>
             </NotificationProvider>
           </DedicatedServerProvider>

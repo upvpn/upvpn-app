@@ -167,3 +167,49 @@ cargo make linux
 cargo make -e LINUX_ARCH=amd64 linux
 cargo make -e LINUX_ARCH=arm64 linux
 ```
+
+## Updates installed by the app
+
+The app finds an update at `/api/v1/desktop-update/latest.json` of the API, downloads the
+installer of its platform (the deb, rpm, pkg or msi a user downloads), checks the signature
+of it and installs it: see `upvpn-ui/src-tauri/src/commands/update.rs`.
+
+### The key
+
+Made once, and kept out of the repository:
+
+```
+cd upvpn-ui && npm run tauri -- signer generate -w ~/.tauri/upvpn-update.key
+```
+
+The public key it prints goes in `plugins.updater.pubkey` of
+`upvpn-ui/src-tauri/tauri.conf.json`. A build without it does not install updates: it tells
+of a new version and links to the download page.
+
+### Sign the installers
+
+An installer is signed as the last thing that is done to it: the pkg after it is notarized
+and stapled, the msi after `SIGN=true cargo make msi`. Each gets a `.sig` file beside it.
+
+```
+export TAURI_SIGNING_PRIVATE_KEY_PATH=~/.tauri/upvpn-update.key
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...
+
+cargo make sign-update dist/linux-amd64/*.deb dist/linux-amd64/*.rpm
+cargo make sign-update target/pkg/upvpn-<version>-<arch>.pkg
+cargo make sign-update upvpn-packages/windows/upvpn-<x64|arm64>-<version>.msi
+```
+
+### The manifest
+
+With the installers of all platforms and their `.sig` files in one directory, and the
+address they are served under:
+
+```
+cargo make update-manifest dist/release https://downloads.example.com/desktop/<version>
+```
+
+writes to `dist/latest.json` what the API gives at `/api/v1/desktop-update/latest.json`: the version, and for
+each of `{linux,darwin,windows}-{x86_64,aarch64}-{deb,rpm,pkg,msi}` the address of the
+installer and its signature. The version is the same for every platform: an update is
+published once the installers of all of them are uploaded.

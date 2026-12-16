@@ -9,6 +9,10 @@ import VpnStatusContext, {
 import AccountContext, {
   AccountContextInterface,
 } from "../context/AccountContext";
+import UpdateContext, {
+  UpdateContextInterface,
+  UpdateStage,
+} from "../context/UpdateContext";
 import { handleError, isVpnInProgress } from "../lib/util";
 import { UiError } from "../lib/types";
 import AlertDialog from "./ui/AlertDialog";
@@ -32,13 +36,32 @@ const Chevron = () => (
   <ChevronRight size={16} strokeWidth={2} className="shrink-0 text-fg-3" />
 );
 
+// what the row of the version says of an update the app installs
+const updateLabel = (stage: UpdateStage): string => {
+  switch (stage.type) {
+    case "available":
+      return `Update to ${stage.version}`;
+    case "downloading":
+      return stage.percent === undefined
+        ? "Downloading"
+        : `Downloading ${stage.percent}%`;
+    case "endingSession":
+      return "Ending session";
+    case "installing":
+      return "Installing";
+    case "installerOpened":
+      return "Continue in Installer";
+    default:
+      return "";
+  }
+};
+
 // The account: who is signed in, and what belongs to it. Plan, Help and Refer
 // a friend open as sheets over the window.
 function AccountPane() {
   const [signingOut, setSigningOut] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [appVersion, setAppVersion] = useState("");
-  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   const { vpnStatus } = useContext(
     VpnStatusContext
@@ -48,9 +71,22 @@ function AccountPane() {
     AccountContext
   ) as AccountContextInterface;
 
+  const {
+    stage: update,
+    checkForUpdate,
+    startUpdate,
+  } = useContext(UpdateContext) as UpdateContextInterface;
+
   const navigate = useNavigate();
 
   const inProgress = isVpnInProgress(vpnStatus);
+  // an update waits for a session which is being set up or ended
+  const updateWaits =
+    vpnStatus.type !== "Connected" && vpnStatus.type !== "Disconnected";
+  const updateBusy =
+    update.type === "downloading" ||
+    update.type === "endingSession" ||
+    update.type === "installing";
 
   const onSignOut = () => {
     if (inProgress) {
@@ -93,15 +129,7 @@ function AccountPane() {
   }, []);
 
   useEffect(() => {
-    const isUpdateAvailable = async () => {
-      try {
-        const isAvailable = await invoke<boolean>("update_available");
-        setUpdateAvailable(isAvailable);
-      } catch (e) {
-        // no update is offered when it is not known that there is one
-      }
-    };
-    isUpdateAvailable();
+    checkForUpdate();
   }, []);
 
   return (
@@ -179,7 +207,7 @@ function AccountPane() {
         <div>
           <h3 className="section-title">Version</h3>
           <div className="group">
-            {updateAvailable ? (
+            {update.type === "manual" ? (
               <a
                 href={`${import.meta.env.UPVPN_URL}/download`}
                 target="_blank"
@@ -191,6 +219,28 @@ function AccountPane() {
                   <ArrowUpRight size={16} strokeWidth={2} />
                 </span>
               </a>
+            ) : update.type !== "none" ? (
+              // an update the app installs: a press starts it, or goes on
+              // with it in Installer
+              <button
+                type="button"
+                className="group-row"
+                disabled={updateBusy}
+                onClick={startUpdate}
+              >
+                <span className="text-fg-2">{appVersion}</span>
+                <span
+                  className={`flex items-center gap-2 ${
+                    updateBusy || updateWaits ? "text-fg-3" : "text-accent"
+                  }`}
+                >
+                  {updateBusy && <Spinner size={14} />}
+                  {updateLabel(update)}
+                  {update.type === "installerOpened" && (
+                    <ArrowUpRight size={16} strokeWidth={2} />
+                  )}
+                </span>
+              </button>
             ) : (
               <div className="group-row">
                 <span className="selectable text-fg-2">{appVersion}</span>

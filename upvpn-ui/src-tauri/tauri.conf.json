@@ -43,7 +43,12 @@
   "mainBinaryName": "upvpn",
   "version": "0.0.0",
   "identifier": "app.upvpn.client",
-  "plugins": {},
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
+  },
   "app": {
     "windows": [
       {

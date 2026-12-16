@@ -21,7 +21,8 @@ use commands::desktop_notification::send_desktop_notification;
 use commands::file_ops::{open_license, open_log_file};
 use commands::location::{locations, recent_locations};
 use commands::notification::{ack_notification, notifications};
-use commands::version::{current_app_version, update_available};
+use commands::update::{check_update, download_update, install_update, PendingUpdate};
+use commands::version::current_app_version;
 use commands::vpn_session::{connect, disconnect, get_vpn_status};
 use log::LevelFilter;
 use state::AppState;
@@ -40,7 +41,10 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        // none of its commands is allowed to the UI (capabilities): see commands/update.rs
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
+        .manage(PendingUpdate::default())
         .invoke_handler(tauri::generate_handler![
             is_daemon_online,
             is_signed_in,
@@ -56,7 +60,9 @@ fn main() {
             notifications,
             ack_notification,
             current_app_version,
-            update_available,
+            check_update,
+            download_update,
+            install_update,
             send_desktop_notification,
             open_license,
             open_log_file,

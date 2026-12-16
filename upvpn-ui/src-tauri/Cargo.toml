@@ -41,6 +41,12 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-os = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
+# Without its TLS features: its requests are made with reqwest as it is built for the client of
+# the API (upvpn-server), rustls with aws-lc-rs. Its own "rustls-tls" would make ring the
+# crypto provider of the whole process, and so of the client of the API, which would lose
+# the post-quantum key exchange.
+tauri-plugin-updater = { version = "2.14.1", default-features = false }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.19" }

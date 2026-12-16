@@ -131,6 +131,11 @@ fn url(path: &str) -> String {
     format!("{}{}", base_url(), path)
 }
 
+/// Where the app asks for its updates: fetched by the updater of the app, not by this client
+pub fn desktop_update_manifest_url() -> String {
+    url(DESKTOP_UPDATE_MANIFEST_PATH)
+}
+
 async fn error_of(response: reqwest::Response) -> RestError {
     let status = response.status().as_u16();
     let body = response.text().await.unwrap_or_default();

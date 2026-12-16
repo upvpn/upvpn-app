@@ -13,6 +13,17 @@ pub enum Error {
     Rest { status: u16, message: String },
     #[error("failed to open browser: {message}")]
     Opener { message: String },
+    /// Of an update of the app: the message is shown to the user
+    #[error("{message}")]
+    Update { message: String },
+}
+
+impl Error {
+    pub fn update(message: &str) -> Self {
+        Error::Update {
+            message: message.into(),
+        }
+    }
 }
 
 impl From<upvpn_server::rest::RestError> for Error {

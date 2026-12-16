@@ -131,6 +131,10 @@ export const handleError = (error: UiError, navigate: NavigateFunction, isSignIn
             logError(`Opener error: ${error.message}`);
             toast.error(error.message);
             break;
+        case "Update":
+            logError(`Update error: ${error.message}`);
+            toast.error(error.message);
+            break;
     }
 }
 

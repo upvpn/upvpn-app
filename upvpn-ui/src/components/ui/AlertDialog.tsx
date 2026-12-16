@@ -3,8 +3,9 @@ import { ReactNode, useEffect, useRef } from "react";
 type Props = {
   title: string;
   children: ReactNode;
-  // buttons, the one to press by default last
-  actions: ReactNode;
+  // buttons, the one to press by default last. Without them the dialog
+  // tells of something to wait for, and whoever shows it takes it away.
+  actions?: ReactNode;
 };
 
 // Asks or tells one thing, and is answered before anything else is done:
@@ -35,7 +36,9 @@ function AlertDialog({ title, children, actions }: Props) {
           <div className="min-h-0 overflow-y-auto text-sm text-fg-2">
             {children}
           </div>
-          <div className="mt-3 flex justify-end gap-2">{actions}</div>
+          {actions && (
+            <div className="mt-3 flex justify-end gap-2">{actions}</div>
+          )}
         </div>
       </div>
     </div>

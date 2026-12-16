@@ -8,6 +8,8 @@
 //   ?offline                        the daemon does not answer
 //   ?empty                          no dedicated servers, no recent locations
 //   ?notify                         a notification of the daemon is shown
+//   ?update=manual|none             an update from the download page, or none;
+//                                   without it, one that the app installs
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import {
@@ -208,6 +210,32 @@ export const installMockBackend = () => {
     const delay = <T>(value: T, ms: number = 250): Promise<T> =>
         new Promise((resolve) => setTimeout(() => resolve(value), ms));
 
+    // an update the app installs: downloaded once, then installed
+    let updateDownloaded = false;
+    const downloadUpdate = async () => {
+        if (updateDownloaded) {
+            return;
+        }
+        for (let percent = 0; percent <= 100; percent += 4) {
+            emit("update_progress", { percent });
+            await delay(undefined, 80);
+        }
+        updateDownloaded = true;
+    };
+
+    const installUpdate = async () => {
+        if (vpnStatus.type !== "Disconnected") {
+            throw { type: "Update", message: "End the VPN session to install the update." };
+        }
+        if (document.documentElement.dataset.platform === "macos") {
+            return delay("InstallerOpened", 400);
+        }
+        // the app starts again as the new version
+        await delay(undefined, 3000);
+        window.location.reload();
+        return "Restarting";
+    };
+
     mockWindows("main");
     mockIPC(
         (command, payload) => {
@@ -248,8 +276,16 @@ export const installMockBackend = () => {
                     return undefined;
                 case "current_app_version":
                     return "1.4.0";
-                case "update_available":
-                    return true;
+                case "check_update":
+                    return asked.get("update") === "none"
+                        ? { type: "UpToDate" }
+                        : asked.get("update") === "manual"
+                        ? { type: "Manual" }
+                        : { type: "InApp", version: "1.5.0" };
+                case "download_update":
+                    return downloadUpdate();
+                case "install_update":
+                    return installUpdate();
                 case "account_info":
                     return delay({ email: "someone@example.com" });
                 case "user_plan":

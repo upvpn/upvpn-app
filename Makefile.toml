@@ -54,7 +54,9 @@ pushd ${tempdir}/macos
 ./build.sh "${APP_VERSION}"
 popd
 mkdir -p target/pkg
-AARCH=$(uname -m)
+# of what is built, which is not always what it is built on: the updater of the app is given
+# the package by this name (upvpn-packages/update-manifest.sh)
+case ${TARGET} in aarch64*) AARCH=arm64 ;; x86_64*) AARCH=x86_64 ;; *) AARCH=$(uname -m) ;; esac
 cp ${tempdir}/macos/upvpn-${APP_VERSION}.pkg target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg
 echo "Output: target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg"
 rm -r ${tempdir}
@@ -292,6 +294,35 @@ args = [
     "cp /root/.cargo/target/release/bundle/deb/*.deb /root/.cargo/target/release/bundle/rpm/*.rpm /dist/linux-${LINUX_ARCH}/",
 ]
 dependencies = ["output-dir", "build-in-container"]
+
+# Signs installers for the updater of the app, as the last thing that is done to them: see
+# upvpn-packages/sign-update.sh and Build.md
+#   cargo make sign-update dist/linux-amd64/*.deb dist/linux-amd64/*.rpm
+[tasks.sign-update]
+workspace = false
+script_runner = "sh"
+script_extension = "sh"
+script = '''
+#!/usr/bin/env bash
+set -eu
+./upvpn-packages/sign-update.sh "${APP_VERSION}" "${@}"
+'''
+
+# Writes the manifest of an update to dist/latest.json, from the signed installers of all
+# platforms in one directory and the address they are served under: see
+# upvpn-packages/update-manifest.sh
+#   cargo make update-manifest dist/release https://downloads.example.com/1.5.0
+[tasks.update-manifest]
+workspace = false
+script_runner = "sh"
+script_extension = "sh"
+script = '''
+#!/usr/bin/env bash
+set -eu
+mkdir -p dist
+./upvpn-packages/update-manifest.sh "${APP_VERSION}" "${@}" > dist/latest.json
+echo "Output: dist/latest.json"
+'''
 
 [tasks.icon]
 workspace = false

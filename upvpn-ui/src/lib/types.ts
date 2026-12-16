@@ -50,7 +50,20 @@ export type UiError =
     | { type: "Grpc"; code: number; message: string }
     | { type: "GoogleAuthError"; message: string }
     | { type: "Rest"; status: number; message: string }
-    | { type: "Opener"; message: string };
+    | { type: "Opener"; message: string }
+    // of an update of the app: the message is for the user
+    | { type: "Update"; message: string };
+
+// A newer version of the app: one the app installs ("InApp"), or one the user
+// gets from the download page ("Manual")
+export type UpdateCheck =
+    | { type: "UpToDate" }
+    | { type: "Manual" }
+    | { type: "InApp"; version: string };
+
+// "Restarting": installed, the app starts again. "InstallerOpened": the user
+// goes on in the installer, which opens the app again (macOS).
+export type UpdateInstall = "Restarting" | "InstallerOpened";
 
 export enum Code {
     Unauthenticated = 16
