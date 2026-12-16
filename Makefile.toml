@@ -7,7 +7,9 @@ UPSTREAM_REPO = "git@github.com:upvpn/mullvadvpn-app.git"
 UPSTREAM_REV = "2026.7-beta1"
 UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
 RUSTUP_HOST = { script = ["rustup show | rg host | awk '{print $3}'"] }
-APP_VERSION = { script = ["grep '^version' upvpn-packages/Cargo.toml | cut -d '\"' -f2"]}
+# in sh, as cmd.exe, which runs these scripts on Windows, takes ^ and quotes differently;
+# \042 is the double quote
+APP_VERSION = { script = ["sh -c \"grep -m1 ^version upvpn-packages/Cargo.toml | cut -d= -f2 | cut -d# -f1 | tr -d ' \\042\\r'\""] }
 TARGET = { script = ["echo ${RUSTUP_HOST}"], condition = { env_not_set = ["TARGET"] } }
 # Windows, x86_64-pc-windows-msvc or aarch64-pc-windows-msvc: the architecture as the installer
 # names it, and the platform of the Visual Studio solution of winfw
