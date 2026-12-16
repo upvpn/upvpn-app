@@ -213,7 +213,13 @@ function Plan() {
       return "Buy Now";
     }
     if (selected.type === "PayAsYouGo") {
-      return `Add ${wholeDollars(selected.content)} to balance`;
+      // what the balance grows by, which is more than what is paid when the
+      // amount comes with a bonus
+      const added =
+        selected.content === BONUS_AMOUNT_CENTS
+          ? selected.content + BONUS_CENTS
+          : selected.content;
+      return `Add ${wholeDollars(added)} to balance`;
     }
     return "Upgrade";
   };
