@@ -36,6 +36,8 @@ export interface ElapsedTime {
 
 export interface VpnStatusContextInterface {
   vpnStatus: VpnStatus;
+  // false at launch, until the daemon has told the status
+  vpnStatusKnown: boolean;
   connect: (location: Location) => void;
   disconnect: (location: Location) => void;
   getVpnStatus: () => void;
@@ -52,6 +54,7 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
 
   const initialState: VpnStatusState = {
     loading: false,
+    known: false,
     vpnStatus: initialVpnStatus,
   };
 
@@ -161,9 +164,12 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const pollable = !PAGES_WITHOUT_VPN_STATUS.includes(pathname);
+  // not settled either while the daemon has not told the status: it is asked
+  // again soon when the first answer is an error
   const settled =
-    state.vpnStatus.type === "Disconnected" ||
-    state.vpnStatus.type === "Connected";
+    state.known &&
+    (state.vpnStatus.type === "Disconnected" ||
+      state.vpnStatus.type === "Connected");
 
   useEffect(() => {
     if (!pollable) {
@@ -200,6 +206,7 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
     <VpnStatusContext.Provider
       value={{
         vpnStatus: state.vpnStatus,
+        vpnStatusKnown: state.known,
         connect,
         disconnect,
         getVpnStatus,

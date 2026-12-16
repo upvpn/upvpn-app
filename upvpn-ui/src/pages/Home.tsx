@@ -34,7 +34,7 @@ function Home() {
     recentLocations,
   } = useContext(LocationContext) as LocationContextInterface;
 
-  const { vpnStatus, getVpnStatus } = useContext(
+  const { vpnStatus, vpnStatusKnown, getVpnStatus } = useContext(
     VpnStatusContext
   ) as VpnStatusContextInterface;
 
@@ -78,8 +78,12 @@ function Home() {
   // The selected location. That of the session while there is one, even when
   // it is no longer offered. Otherwise one which is offered: the selection as
   // locations have it now, or a default one when nothing is selected or the
-  // selection is no longer offered.
+  // selection is no longer offered. Not before the daemon has told whether
+  // there is a session: a default one is not shown in place of its location.
   useEffect(() => {
+    if (!vpnStatusKnown) {
+      return;
+    }
     const locationFromStatus = getLocationFromVpnStatus(vpnStatus, locations);
     if (locationFromStatus !== undefined) {
       setLocation(locationFromStatus);
@@ -104,7 +108,7 @@ function Home() {
       // estimate and price as of now
       setLocation(current);
     }
-  }, [vpnStatus, locations, selected]);
+  }, [vpnStatus, vpnStatusKnown, locations, selected]);
 
   // recent locations which are still offered
   let filteredRecentLocations = [];

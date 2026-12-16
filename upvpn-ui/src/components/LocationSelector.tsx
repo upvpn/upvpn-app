@@ -29,7 +29,8 @@ function LocationSelector() {
 
   const { showSidebar } = useLayout();
 
-  // a default one is selected as soon as locations are loaded
+  // one is selected as soon as locations are loaded and the daemon has told
+  // the status: that of the session, or a default one
   const location = selected;
 
   if (!location) {

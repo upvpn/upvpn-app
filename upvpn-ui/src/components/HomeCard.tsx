@@ -38,7 +38,7 @@ function HomeCard() {
     LocationContext
   ) as LocationContextInterface;
 
-  const { vpnStatus, connect, disconnect } = useContext(
+  const { vpnStatus, vpnStatusKnown, connect, disconnect } = useContext(
     VpnStatusContext
   ) as VpnStatusContextInterface;
 
@@ -57,11 +57,15 @@ function HomeCard() {
     ? "Disconnecting"
     : progress !== undefined
     ? progress.message
-    : "VPN is off";
+    : vpnStatusKnown
+    ? "VPN is off"
+    : "Loading";
 
   // a session being set up or ended is left to finish
   const switchChecked = connected || progress !== undefined;
-  const switchEnabled = connected || (off && selected !== undefined);
+  // not before the daemon has told the status: a session may be active
+  const switchEnabled =
+    connected || (off && vpnStatusKnown && selected !== undefined);
 
   const onSwitch = () => {
     if (connected) {
