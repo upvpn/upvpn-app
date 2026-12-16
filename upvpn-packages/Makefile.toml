@@ -1,6 +1,9 @@
 [env]
 TAG = { script = ["git rev-parse --short HEAD"]}
 DIRTY = { script = ['[ "$(git status --porcelain)" = "" ] || echo "-dirty"']}
+# architecture of the image: amd64 or arm64. Same as in the Makefile.toml of the workspace,
+# which is not loaded when cargo make is run in this directory
+LINUX_ARCH = { script = ["uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/"], condition = { env_not_set = ["LINUX_ARCH"] } }
 
 [tasks.tag]
 workspace = false
