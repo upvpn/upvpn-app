@@ -1,0 +1,23 @@
+{
+  "app": {
+    "windows": [
+      {
+        "fullscreen": false,
+        "title": "UpVPN",
+        "width": 720,
+        "height": 660,
+        "minWidth": 400,
+        "minHeight": 600,
+        "resizable": true,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 18
+        },
+        "useHttpsScheme": true
+      }
+    ]
+  }
+}

@@ -1,13 +1,16 @@
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { MdContentCopy } from "react-icons/md";
-import Layout from "../components/Layout";
-import Navbar from "../components/Navbar";
+import { Copy } from "lucide-react";
+import Sheet from "../components/ui/Sheet";
 
 const REFERRAL_MESSAGE =
   "Check out this cool VPN app! https://UpVPN.app\n\nUse promo code UPVPN to unlock a discount.";
 
+// a message to send to a friend: opens as a sheet
 function Refer() {
+  const navigate = useNavigate();
+
   const onCopy = async () => {
     try {
       await writeText(REFERRAL_MESSAGE);
@@ -18,27 +21,21 @@ function Refer() {
   };
 
   return (
-    <Layout>
-      <div className="flex flex-col h-full">
-        <Navbar header="Refer a Friend" />
-        <div className="mx-3 flex flex-col gap-3">
-          <div className="card bg-base-200 border border-base-300 shadow-sm rounded-box">
-            <div className="card-body px-4 py-3">
-              <div className="flex flex-row justify-between items-center gap-2">
-                <p className="whitespace-pre-line">{REFERRAL_MESSAGE}</p>
-                <button
-                  className="btn btn-square btn-ghost"
-                  onClick={onCopy}
-                  aria-label="Copy to clipboard"
-                >
-                  <MdContentCopy size="1.5em" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Layout>
+    <Sheet
+      title="Refer a Friend"
+      width={420}
+      onClose={() => navigate("/")}
+      footer={
+        <button className="btn btn-primary btn-lg w-full" onClick={onCopy}>
+          <Copy size={16} strokeWidth={2} />
+          Copy Message
+        </button>
+      }
+    >
+      <p className="selectable whitespace-pre-line rounded-group bg-group p-4">
+        {REFERRAL_MESSAGE}
+      </p>
+    </Sheet>
   );
 }
 

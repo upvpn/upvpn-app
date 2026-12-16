@@ -8,10 +8,11 @@ import NotificationContext, {
 import AccountContext, {
   AccountContextInterface,
 } from "../context/AccountContext";
+import AlertDialog from "./ui/AlertDialog";
 
 // Shows one dialog at a time for daemon notifications.
 // On OK the notification is acked, and for insufficient balance
-// user is taken to the plan page.
+// user is taken to the plan.
 const NotificationDialog = () => {
   const { notifications, ackNotification } = useContext(
     NotificationContext
@@ -57,22 +58,25 @@ const NotificationDialog = () => {
   };
 
   return (
-    <div className="modal modal-open">
-      <div className="modal-box">
-        <h3 className="font-bold text-lg text-info">Oh No</h3>
-        <p className="py-4 max-h-32 overflow-y-auto">{notification.message}</p>
-        <p className="text-xs text-accent font-bold">
-          {DateTime.fromISO(notification.timestamp).toLocaleString(
-            DateTime.DATETIME_MED
-          )}
-        </p>
-        <div className="modal-action">
-          <button className="btn" onClick={onOk}>
-            OK
-          </button>
-        </div>
-      </div>
-    </div>
+    <AlertDialog
+      // a dialog of its own for each notification: the next one is focused too
+      key={notification.id}
+      title="Oh No"
+      actions={
+        <button className="btn btn-primary min-w-[72px]" onClick={onOk}>
+          OK
+        </button>
+      }
+    >
+      <p className="selectable max-h-32 overflow-y-auto text-fg">
+        {notification.message}
+      </p>
+      <p className="mt-2 text-xs">
+        {DateTime.fromISO(notification.timestamp).toLocaleString(
+          DateTime.DATETIME_MED
+        )}
+      </p>
+    </AlertDialog>
   );
 };
 

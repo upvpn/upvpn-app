@@ -191,11 +191,33 @@ export const isSameVpnStatus = (a: VpnStatus | undefined, b: VpnStatus | undefin
 export const SESSION_ACTIVE_MESSAGE = "A VPN session is active. End it to select a location.";
 
 export const handleEnterKey = (func: () => void) => {
-    const handleEnterKeyInternal = (e: KeyboardEvent<HTMLInputElement>) => {
+    const handleEnterKeyInternal = (e: KeyboardEvent<HTMLElement>) => {
         if (e.key == "Enter") {
             func()
         }
     }
 
     return handleEnterKeyInternal
+}
+
+// name of a location as every list shows it: where a city alone does not say
+// which one, its state follows
+export const locationDisplayName = (location: Location): string => {
+    if (location.state_code && (location.country_code === "US" || location.country_code === "CA")) {
+        return `${location.city}, ${location.state_code}`;
+    }
+    return location.city;
+}
+
+export const locationMatches = (location: Location, query: string): boolean => {
+    const lowerQuery = query.toLowerCase();
+    return (
+        location.city.toLowerCase().includes(lowerQuery) ||
+        location.country.toLowerCase().includes(lowerQuery) ||
+        location.country_code.toLowerCase().includes(lowerQuery) ||
+        (location.state !== undefined && location.state !== null &&
+            location.state.toLowerCase().includes(lowerQuery)) ||
+        (location.state_code !== undefined && location.state_code !== null &&
+            location.state_code.toLowerCase().includes(lowerQuery))
+    );
 }

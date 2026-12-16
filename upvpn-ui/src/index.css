@@ -1,3 +1,555 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Design tokens. The look follows the UpVPN app for macOS: neutral grays, one
+ * accent, cards on a plain window and a sidebar a shade apart from it.
+ */
+@layer base {
+  :root {
+    color-scheme: light;
+
+    --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont,
+      "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono",
+      "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+
+    /* surfaces */
+    --window: #ffffff;
+    --card: #f4f4f6;
+    --card-selected: #e9e9ed;
+    --sidebar: #f0f0f2;
+    --sidebar-group: #e6e6e9;
+    --sidebar-group-selected: #d9d9de;
+    --sheet: #f2f2f6;
+    --sheet-group: #ffffff;
+    --sheet-group-selected: #e9e9ee;
+
+    /* fills */
+    --field: rgba(118, 118, 128, 0.12);
+    --field-hover: rgba(118, 118, 128, 0.2);
+    --input: #ffffff;
+    --hover: rgba(0, 0, 0, 0.05);
+    --pressed: rgba(0, 0, 0, 0.09);
+    --track: rgba(118, 118, 128, 0.2);
+    --switch-off: #d6d6db;
+
+    /* lines */
+    --line: rgba(0, 0, 0, 0.1);
+    --line-strong: rgba(0, 0, 0, 0.18);
+    --window-border: rgba(0, 0, 0, 0.22);
+
+    /* logo */
+    --logo-edge: drop-shadow(0 0 0 transparent);
+    --logo-halo: rgba(0, 0, 0, 0.07);
+    --logo-shadow: rgba(0, 0, 0, 0.2);
+    --logo-shadow-y: 0.05;
+
+    /* text: solid colors, never an opacity, which blurs glyphs on some engines */
+    --text: #1d1d1f;
+    --text-2: #68686e;
+    --text-3: #98989f;
+
+    /* meaning */
+    --accent: #007aff;
+    --accent-hover: #006ee6;
+    --accent-soft: rgba(0, 122, 255, 0.12);
+    --warm: #1ea54c;
+    --cold: #35b3f1;
+    --ok: #28b24f;
+    --danger: #e0352b;
+    --danger-hover: #c92c23;
+    --danger-soft: rgba(224, 53, 43, 0.12);
+    --warn: #c77700;
+
+    --scrim: rgba(0, 0, 0, 0.28);
+    --shadow-sheet: 0 24px 60px rgba(0, 0, 0, 0.22),
+      0 2px 8px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    --shadow-pane: 0 0 40px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.08);
+    --toast: #2b2b2e;
+    --toast-text: #ffffff;
+
+    /* layout */
+    --titlebar: 48px;
+    --pane: 300px;
+    /* room kept in the title bar for what the window manager, or
+       WindowControls, draws there: set per platform below */
+    --inset-start: 0px;
+    --inset-end: 0px;
+
+    /* fill of cards and groups on the window; a sidebar or a sheet sets its own */
+    --group: var(--card);
+    --group-selected: var(--card-selected);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+
+      --window: #1d1d1f;
+      --card: #28282b;
+      --card-selected: #353539;
+      --sidebar: #262628;
+      --sidebar-group: #313134;
+      --sidebar-group-selected: #3f3f43;
+      --sheet: #242427;
+      --sheet-group: #303034;
+      --sheet-group-selected: #3c3c41;
+
+      --field: rgba(118, 118, 128, 0.24);
+      --field-hover: rgba(118, 118, 128, 0.36);
+      --input: #1b1b1d;
+      --hover: rgba(255, 255, 255, 0.06);
+      --pressed: rgba(255, 255, 255, 0.11);
+      --track: rgba(118, 118, 128, 0.32);
+      --switch-off: #4a4a4f;
+
+      --line: rgba(255, 255, 255, 0.1);
+      --line-strong: rgba(255, 255, 255, 0.18);
+      --window-border: rgba(255, 255, 255, 0.16);
+
+      --logo-edge: drop-shadow(0 0 0.5px rgba(255, 255, 255, 0.45));
+      --logo-halo: rgba(255, 255, 255, 0.12);
+      --logo-shadow: rgba(255, 255, 255, 0.1);
+      --logo-shadow-y: 0;
+
+      --text: #f5f5f7;
+      --text-2: #a3a3aa;
+      --text-3: #707078;
+
+      --accent: #0a84ff;
+      --accent-hover: #2a93ff;
+      --accent-soft: rgba(10, 132, 255, 0.2);
+      --warm: #2bbd5b;
+      --cold: #4cc2ff;
+      --ok: #32d15d;
+      --danger: #ff5147;
+      --danger-hover: #ff6a61;
+      --danger-soft: rgba(255, 81, 71, 0.18);
+      --warn: #ffa31a;
+
+      --scrim: rgba(0, 0, 0, 0.5);
+      --shadow-sheet: 0 24px 60px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.1);
+      --shadow-pane: 0 0 40px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.08);
+      --toast: #3a3a3e;
+    }
+  }
+
+  /* macOS draws its window buttons over the start of the title bar */
+  html[data-platform="macos"] {
+    --inset-start: 76px;
+  }
+
+  /* elsewhere WindowControls draws them at its end */
+  html[data-platform="windows"] {
+    --inset-end: 138px;
+  }
+
+  html[data-platform="linux"] {
+    --inset-end: 116px;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--window);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* an app, not a document: nothing is selected by dragging over it */
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
+
+  /* no native frame on Linux: the window draws its own edge */
+  html[data-platform="linux"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    border: 1px solid var(--window-border);
+    pointer-events: none;
+  }
+
+  button {
+    cursor: default;
+  }
+
+  a {
+    cursor: pointer;
+  }
+
+  :focus {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--track);
+    background-clip: content-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-3);
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  /* surfaces: each sets what a card or a group of rows on it is filled with */
+  .surface-sidebar {
+    background: var(--sidebar);
+    --group: var(--sidebar-group);
+    --group-selected: var(--sidebar-group-selected);
+  }
+
+  .surface-sheet {
+    background: var(--sheet);
+    --group: var(--sheet-group);
+    --group-selected: var(--sheet-group-selected);
+  }
+
+  /* text which can be selected, to copy it */
+  .selectable {
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .link {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  /* buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background: var(--field);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 120ms ease, opacity 120ms ease;
+  }
+
+  .btn:hover {
+    background: var(--field-hover);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-danger {
+    background: var(--danger);
+    color: #ffffff;
+  }
+
+  .btn-danger:hover {
+    background: var(--danger-hover);
+  }
+
+  .btn-lg {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .btn-pill {
+    border-radius: 999px;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--text-2);
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  .icon-btn:active {
+    background: var(--pressed);
+  }
+
+  .icon-btn[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .icon-btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  /* text field */
+  .input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--input);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .input::placeholder {
+    color: var(--text-3);
+  }
+
+  .input:focus,
+  .input:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .input:disabled {
+    opacity: 0.55;
+  }
+
+  /* a row of a list which is picked from: a location, a recent location */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 8px;
+    text-align: left;
+    transition: background-color 100ms ease;
+  }
+
+  .row:hover {
+    background: var(--hover);
+  }
+
+  .row[aria-selected="true"] {
+    background: var(--pressed);
+  }
+
+  /* rows of settings, one fill for the group, a line between two rows */
+  .group {
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--group);
+  }
+
+  .group > * + * {
+    box-shadow: inset 0 1px 0 var(--line);
+  }
+
+  .group-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    text-align: left;
+    transition: background-color 100ms ease;
+  }
+
+  button.group-row:hover,
+  a.group-row:hover {
+    background-color: var(--hover);
+  }
+
+  button.group-row:disabled {
+    color: var(--text-3);
+    pointer-events: none;
+  }
+
+  /* title of what follows it: a country, a section of settings */
+  .section-title {
+    padding: 0 12px 6px;
+    color: var(--text-2);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 600;
+  }
+
+  .flag {
+    flex: none;
+    border-radius: 3px;
+    box-shadow: 0 0 0 0.5px var(--line-strong);
+    object-fit: cover;
+  }
+
+  /* outlined capsule: the status of the VPN, the time connected */
+  .capsule {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 12px;
+    border: 1.5px solid currentColor;
+    border-radius: 999px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* the logo is an image of a black tile: a hairline keeps its edge visible
+     on a dark background, and follows the tile's own corners */
+  .logo {
+    display: block;
+    flex-shrink: 0;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: var(--logo-edge);
+  }
+
+  .logo-round {
+    border-radius: 9999px;
+    background: #000;
+    filter: none;
+    box-shadow: 0 0 0 2px var(--line-strong);
+  }
+
+  /* as GlowingLogo of the other apps: a white glow in dark appearance, a gray
+     halo and a drop shadow in light appearance */
+  .logo-glow {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    isolation: isolate;
+    width: var(--logo-size);
+    height: var(--logo-size);
+  }
+
+  .logo-glow::before {
+    content: "";
+    position: absolute;
+    inset: -22%;
+    z-index: -1;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, var(--logo-halo) 50%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .logo-glow > .logo {
+    filter: var(--logo-edge)
+      drop-shadow(
+        0 calc(var(--logo-size) * var(--logo-shadow-y)) calc(var(--logo-size) * 0.08)
+          var(--logo-shadow)
+      );
+  }
+
+  .spin {
+    animation: spin 0.8s linear infinite;
+  }
+
+  .fade-in {
+    animation: fade-in 160ms ease-out;
+  }
+
+  /* ends without a transform: a transformed layer is drawn less sharp */
+  .pop-in {
+    animation: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in,
+  .pop-in {
+    animation: none;
+  }
+}

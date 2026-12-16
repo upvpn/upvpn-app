@@ -48,10 +48,13 @@
     "windows": [
       {
         "fullscreen": false,
-        "height": 615,
-        "resizable": false,
         "title": "UpVPN",
-        "width": 360,
+        "width": 720,
+        "height": 660,
+        "minWidth": 400,
+        "minHeight": 600,
+        "resizable": true,
+        "decorations": false,
         "useHttpsScheme": true
       }
     ],

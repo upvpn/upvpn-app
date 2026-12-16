@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock --port 1421",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tailwindcss/typography": "^0.5.20",
+    "@fontsource-variable/inter": "^5.3.2",
     "@tauri-apps/api": "~2.12",
     "@tauri-apps/plugin-clipboard-manager": "~2.5",
     "@tauri-apps/plugin-fs": "~2.7",
@@ -18,13 +19,12 @@
     "@tauri-apps/plugin-notification": "~2.8",
     "@tauri-apps/plugin-os": "~2.4",
     "@tauri-apps/plugin-shell": "~2.6",
-    "daisyui": "^2.51.5",
+    "country-flag-icons": "^1.6.20",
+    "lucide-react": "^1.93.0",
     "luxon": "^3.3.0",
     "react": "^18.2.0",
-    "react-country-flag": "^3.1.0",
     "react-dom": "^18.2.0",
     "react-hot-toast": "^2.4.0",
-    "react-icons": "^4.8.0",
     "react-router-dom": "^7.18.7",
     "vite-plugin-svgr": "^5.2.0"
   },
@@ -40,10 +40,5 @@
     "tailwindcss": "^3.3.1",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
-  },
-  "overrides": {
-    "@tailwindcss/typography": {
-      "postcss-selector-parser": "^6.1.5"
-    }
   }
 }

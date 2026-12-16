@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "react-hot-toast";
-import { MdRefresh } from "react-icons/md";
+import { RefreshCw } from "lucide-react";
 import { DateTime } from "luxon";
-import Layout from "../components/Layout";
-import Navbar from "../components/Navbar";
-import Spinner from "../components/Spinner";
+import Sheet from "../components/ui/Sheet";
+import Spinner from "../components/ui/Spinner";
 import { PurchasePlan, UiError, UserPlan } from "../lib/types";
-import { handleEnterKey, handleError } from "../lib/util";
+import { handleError } from "../lib/util";
 
 // same fixed plans as Android and iOS apps
 const PREPAID_AMOUNTS_CENTS = [499, 999, 1499, 2500];
@@ -55,10 +54,12 @@ const PriceCapsule = ({
   return (
     <div className="relative">
       <button
-        className={`btn btn-sm rounded-full font-semibold text-info bg-base-100 hover:bg-base-100 ${
+        type="button"
+        aria-pressed={isSelected}
+        className={`tabular h-9 w-full whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
           isSelected
-            ? "border-2 border-info hover:border-info"
-            : "border-2 border-transparent hover:border-transparent"
+            ? "bg-accent text-white"
+            : "bg-accent-soft text-accent hover:bg-[var(--field-hover)]"
         }`}
         disabled={disabled}
         onClick={onClick}
@@ -66,7 +67,7 @@ const PriceCapsule = ({
         {price}
       </button>
       {badge !== undefined && (
-        <span className="badge badge-success badge-sm font-bold absolute -top-2.5 -right-8 pointer-events-none whitespace-nowrap">
+        <span className="pointer-events-none absolute -right-1 -top-2 whitespace-nowrap rounded-full bg-ok px-1.5 text-[10px] font-bold leading-4 text-white">
           {badge}
         </span>
       )}
@@ -87,43 +88,45 @@ const CurrentPlan = ({ userPlan }: CurrentPlanProps) => {
 
   return (
     <div>
-      <div className="text-xs font-semibold text-base-content/50 uppercase tracking-wider px-4 pb-1">
-        Current Plan
-      </div>
-      <div className="card bg-base-200 border border-base-300 shadow-sm rounded-box">
-        <div className="card-body px-4 py-3">
-          {userPlan.type === "PayAsYouGo" && (
-            <div className="flex flex-row justify-between">
-              <span>Pay as you go</span>
-              <span>Balance {dollars(userPlan.content.balance)}</span>
+      <h3 className="section-title">Current Plan</h3>
+      <div className="group">
+        {userPlan.type === "PayAsYouGo" && (
+          <div className="group-row">
+            <span>Pay as you go</span>
+            <span className="tabular text-fg-2">
+              Balance {dollars(userPlan.content.balance)}
+            </span>
+          </div>
+        )}
+        {userPlan.type !== "PayAsYouGo" && (
+          <>
+            <div className="group-row">
+              <span>Yearly</span>
+              {startedAt !== undefined && startedAt.isValid && (
+                <span className="text-fg-2">
+                  Since {startedAt.toLocaleString(DateTime.DATE_MED)}
+                </span>
+              )}
             </div>
-          )}
-          {userPlan.type !== "PayAsYouGo" && (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-row justify-between">
-                <span>Yearly</span>
-                {startedAt !== undefined && startedAt.isValid && (
-                  <span className="opacity-70">
-                    Since {startedAt.toLocaleString(DateTime.DATE_MED)}
-                  </span>
-                )}
-              </div>
-              <div className="divider my-0"></div>
-              <div className="flex flex-row justify-between">
+            <div className="group-row">
+              <span className="flex flex-col">
                 <span>Pay as you go</span>
-                <span>Balance {dollars(yearly?.balance ?? 0)}</span>
-              </div>
-              <span className="text-xs opacity-70">
-                Used for premium locations
+                <span className="text-xs text-fg-2">
+                  Used for premium locations
+                </span>
+              </span>
+              <span className="tabular text-fg-2">
+                Balance {dollars(yearly?.balance ?? 0)}
               </span>
             </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </div>
   );
 };
 
+// the plan of the user, and what can be bought: opens as a sheet
 function Plan() {
   const navigate = useNavigate();
   const [userPlan, setUserPlan] = useState<UserPlan | undefined>(undefined);
@@ -211,122 +214,112 @@ function Plan() {
     return "Yearly at just $3.33/mo. Unlimited data.";
   };
 
+  const loaded = !loading && !errored && userPlan !== undefined;
+  const yearlySelected = isSamePlan(selected, { type: "AnnualSubscription" });
+
   return (
-    <Layout>
-      <div className="flex flex-col h-full">
-        <Navbar header="Plan" />
-
-        {loading && (
-          <div className="flex-1 flex items-center justify-center">
-            <Spinner className="h-6 aspect-square" />
-          </div>
-        )}
-
-        {!loading && errored && (
-          <div className="flex-1 flex items-center justify-center">
-            <div
-              className="flex flex-row items-center gap-3 cursor-pointer"
-              tabIndex={0}
-              onClick={loadUserPlan}
-              onKeyDown={handleEnterKey(loadUserPlan)}
+    <Sheet
+      title="Plan"
+      width={440}
+      onClose={() => navigate("/")}
+      footer={
+        loaded ? (
+          <div className="flex flex-col gap-2">
+            <p className="flex min-h-9 items-center justify-center px-2 text-center text-sm text-fg-2">
+              {selected === undefined
+                ? canUpgrade
+                  ? "Select an amount or the yearly plan."
+                  : "Select an amount."
+                : selectionHeading()}
+            </p>
+            <button
+              className="btn btn-primary btn-lg w-full"
+              disabled={selected === undefined || purchasing}
+              onClick={onBuy}
             >
-              <span>Couldn't load plan, retry</span>
-              <MdRefresh size="1.5em" />
+              {purchasing ? <Spinner size={18} /> : buyButtonText()}
+            </button>
+          </div>
+        ) : undefined
+      }
+    >
+      {loading && (
+        <div className="flex h-40 items-center justify-center text-fg-2">
+          <Spinner size={24} />
+        </div>
+      )}
+
+      {!loading && errored && (
+        <div className="flex h-40 items-center justify-center">
+          <button className="btn" onClick={loadUserPlan}>
+            Couldn't load plan, retry
+            <RefreshCw size={15} strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
+      {loaded && (
+        <div className="flex flex-col gap-5 pt-1">
+          <CurrentPlan userPlan={userPlan} />
+
+          <div>
+            <h3 className="section-title">Prepaid Credit</h3>
+            <div className="flex flex-col gap-4 rounded-group bg-group px-3 pb-4 pt-3">
+              <p className="text-sm text-fg-2">Top up balance</p>
+              <div className="grid grid-cols-4 gap-2">
+                {PREPAID_AMOUNTS_CENTS.map((amountCents) => (
+                  <PriceCapsule
+                    key={amountCents}
+                    price={wholeDollars(amountCents)}
+                    badge={
+                      amountCents === BONUS_AMOUNT_CENTS
+                        ? `${wholeDollars(BONUS_CENTS)} FREE`
+                        : undefined
+                    }
+                    isSelected={isSamePlan(selected, {
+                      type: "PayAsYouGo",
+                      content: amountCents,
+                    })}
+                    disabled={purchasing}
+                    onClick={() =>
+                      setSelected({
+                        type: "PayAsYouGo",
+                        content: amountCents,
+                      })
+                    }
+                  />
+                ))}
+              </div>
             </div>
           </div>
-        )}
 
-        {!loading && !errored && userPlan !== undefined && (
-          <div className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto mx-3 flex flex-col gap-3 pb-2">
-              <CurrentPlan userPlan={userPlan} />
-
-              <div className="card bg-base-200 border border-base-300 shadow-sm rounded-box">
-                <div className="card-body px-4 py-3 gap-1">
-                  <h2 className="font-semibold">Prepaid Credit</h2>
-                  <p className="text-sm opacity-70">Top up balance</p>
-                  <div className="divider my-0"></div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-4 justify-items-center pt-3 pb-1">
-                    {PREPAID_AMOUNTS_CENTS.map((amountCents) => (
-                      <PriceCapsule
-                        key={amountCents}
-                        price={wholeDollars(amountCents)}
-                        badge={
-                          amountCents === BONUS_AMOUNT_CENTS
-                            ? `${wholeDollars(BONUS_CENTS)} FREE`
-                            : undefined
-                        }
-                        isSelected={isSamePlan(selected, {
-                          type: "PayAsYouGo",
-                          content: amountCents,
-                        })}
-                        disabled={purchasing}
-                        onClick={() =>
-                          setSelected({
-                            type: "PayAsYouGo",
-                            content: amountCents,
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {canUpgrade && (
-                <div
-                  className="card bg-base-200 border border-base-300 shadow-sm rounded-box cursor-pointer"
-                  onClick={() => setSelected({ type: "AnnualSubscription" })}
-                >
-                  <div className="card-body px-4 py-3">
-                    <div className="flex flex-row justify-between items-center">
-                      <div className="flex flex-col gap-1">
-                        <h2 className="font-semibold">Yearly plan</h2>
-                        <p className="text-sm opacity-70">Just $3.33/mo</p>
-                        <p className="text-sm opacity-70">Unlimited data</p>
-                      </div>
-                      <PriceCapsule
-                        price={`${dollars(YEARLY_PRICE_CENTS)}/year`}
-                        isSelected={isSamePlan(selected, {
-                          type: "AnnualSubscription",
-                        })}
-                        disabled={purchasing}
-                        onClick={() =>
-                          setSelected({ type: "AnnualSubscription" })
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
+          {canUpgrade && (
+            <div>
+              <h3 className="section-title">Yearly Plan</h3>
+              <button
+                type="button"
+                aria-pressed={yearlySelected}
+                disabled={purchasing}
+                className={`flex w-full items-center justify-between gap-3 rounded-group bg-group px-3 py-3 text-left transition-shadow ${
+                  yearlySelected
+                    ? "shadow-[inset_0_0_0_2px_var(--accent)]"
+                    : "hover:shadow-[inset_0_0_0_1px_var(--line-strong)]"
+                }`}
+                onClick={() => setSelected({ type: "AnnualSubscription" })}
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-semibold">Unlimited data</span>
+                  <span className="text-sm text-fg-2">Just $3.33/mo</span>
+                </span>
+                <span className="tabular whitespace-nowrap font-semibold text-accent">
+                  {dollars(YEARLY_PRICE_CENTS)}/year
+                </span>
+              </button>
             </div>
-
-            {
-              <div className="flex flex-col gap-2 px-4 pb-4">
-                <p
-                  className={`text-sm text-center opacity-70 min-h-10 px-2 flex items-center justify-center ${
-                    selected === undefined ? "invisible" : ""
-                  }`}
-                >
-                  {selectionHeading()}
-                </p>
-                <button
-                  className="btn btn-info w-full"
-                  disabled={selected === undefined || purchasing}
-                  onClick={onBuy}
-                >
-                  {purchasing ? (
-                    <Spinner className="h-6 aspect-square" />
-                  ) : (
-                    buyButtonText()
-                  )}
-                </button>
-              </div>
-            }
-          </div>
-        )}
-      </div>
-    </Layout>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
 
