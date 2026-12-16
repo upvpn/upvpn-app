@@ -309,9 +309,6 @@ function ServersPanel({ search }: Props) {
 
     return (
       <div className="flex flex-col gap-3 px-3 pb-4" role="listbox">
-        {!enabled && (
-          <p className="px-2 text-xs text-fg-2">{SESSION_ACTIVE_MESSAGE}</p>
-        )}
         {serversErrored && (
           <p className="px-2 text-xs text-danger">
             Couldn't refresh your servers

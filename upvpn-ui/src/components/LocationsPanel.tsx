@@ -11,7 +11,6 @@ import {
   isVpnInProgress,
   locationMatches,
   locationTierName,
-  SESSION_ACTIVE_MESSAGE,
 } from "../lib/util";
 import LocationRow from "./LocationRow";
 import EmptyState from "./ui/EmptyState";
@@ -100,9 +99,6 @@ function LocationsPanel({ search, tier }: Props) {
 
   return (
     <div className="flex flex-col gap-3 px-2 pb-4 pt-1" role="listbox">
-      {!listEnabled && (
-        <p className="px-3 text-xs text-fg-2">{SESSION_ACTIVE_MESSAGE}</p>
-      )}
       {countriesOf(filtered).map((country) => (
         <section key={country.code}>
           <h3 className="section-title">{country.name}</h3>
