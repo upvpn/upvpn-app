@@ -152,11 +152,14 @@ cargo make builder
 cargo make -e LINUX_ARCH=amd64 builder
 ```
 
-This will output `tag.txt`, commit it into source code.
+The image is tagged with the hash of `upvpn-packages/Dockerfile` and the architecture, so the
+tag is the same on every machine and changes only when the Dockerfile does. There is nothing
+to commit.
 
 ### Build .deb and .rpm
 
-This step uses the builder image with the tag in `upvpn-packages/tag.txt`. The packages
+This step uses the builder image tagged with the hash of `upvpn-packages/Dockerfile`: build
+the builder again after a change to the Dockerfile. The packages
 are stored in `dist/linux-<arch>`.
 
 ```

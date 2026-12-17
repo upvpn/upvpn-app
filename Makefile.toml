@@ -2,7 +2,9 @@
 CARGO_MAKE_EXTEND_WORKSPACE_MAKEFILE = true
 PWD = {script = ["pwd"]}
 REPO_ROOT = "${PWD}"
-BUILDER_TAG = {script = ["cat upvpn-packages/tag.txt"] }
+# hash of the Dockerfile of the builder image, as the builder task of upvpn-packages tags it;
+# in sh, as cmd.exe has no cut
+BUILDER_TAG = { script = ["sh -c \"git hash-object upvpn-packages/Dockerfile | cut -c1-12\""] }
 UPSTREAM_REPO = "git@github.com:upvpn/mullvadvpn-app.git"
 UPSTREAM_REV = "2026.7-beta1-upvpn"
 UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
@@ -230,7 +232,7 @@ args = [
     "-v", "upvpn-app-builder-${LINUX_ARCH}:/build",
     # To clone the fork, a private repository, using ssh
     "-v", "${HOME}/.ssh:/root/.ssh",
-    # tag created by builder task
+    # tag: hash of upvpn-packages/Dockerfile
     "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "bash"
 ]
@@ -274,7 +276,7 @@ args = [
     "-v", "upvpn-app-builder-${LINUX_ARCH}:/build",
     # To clone the fork, a private repository, using ssh
     "-v", "${HOME}/.ssh:/root/.ssh",
-    # tag created by builder task
+    # tag: hash of upvpn-packages/Dockerfile
     "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "cargo",
     "make",
@@ -297,7 +299,7 @@ args = [
     "--platform", "linux/${LINUX_ARCH}",
     "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
     "-v", "${PWD}/dist:/dist",
-    # tag created by builder task
+    # tag: hash of upvpn-packages/Dockerfile
     "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "sh", "-c",
     "cp /root/.cargo/target/release/bundle/deb/*.deb /root/.cargo/target/release/bundle/rpm/*.rpm /dist/linux-${LINUX_ARCH}/",

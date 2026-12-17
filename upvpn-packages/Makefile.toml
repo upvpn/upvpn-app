@@ -1,18 +1,13 @@
 [env]
-TAG = { script = ["git rev-parse --short HEAD"]}
-DIRTY = { script = ['[ "$(git status --porcelain)" = "" ] || echo "-dirty"']}
+# The tag of the builder image is the hash of its Dockerfile, the only input of the image: the
+# same Dockerfile gives the same tag on every machine and at every commit, and a change to it
+# gives a new one. BUILDER_TAG in the Makefile.toml of the workspace is computed the same way.
+TAG = { script = ["git hash-object Dockerfile | cut -c1-12"] }
 # architecture of the image: amd64 or arm64. Same as in the Makefile.toml of the workspace,
 # which is not loaded when cargo make is run in this directory
 LINUX_ARCH = { script = ["uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/"], condition = { env_not_set = ["LINUX_ARCH"] } }
 
-[tasks.tag]
-workspace = false
-script = '''
-echo "${TAG}${DIRTY}" > tag.txt
-'''
-
 [tasks.builder]
 workspace = false
 command = "docker"
-args = ["build", ".", "--platform", "linux/${LINUX_ARCH}", "-t", "ghcr.io/upvpn/upvpn-app-builder:${TAG}${DIRTY}-${LINUX_ARCH}"]
-dependencies = ["tag"]
+args = ["build", ".", "--platform", "linux/${LINUX_ARCH}", "-t", "ghcr.io/upvpn/upvpn-app-builder:${TAG}-${LINUX_ARCH}"]
