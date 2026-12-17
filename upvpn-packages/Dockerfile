@@ -62,6 +62,13 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
     gcc-mingw-w64-x86-64 nasm \
     && rm -rf /var/lib/apt/lists/*
 
+# Update ssh client which supports post-quantum mlkem768x25519-sha256
+RUN echo 'deb http://deb.debian.org/debian bookworm-backports main' \
+        > /etc/apt/sources.list.d/backports.list && \
+    apt-get update -y && \
+    apt-get install -y --no-install-recommends -t bookworm-backports openssh-client && \
+    rm -rf /var/lib/apt/lists/*
+
 # === Rust ===
 
 # The version in rust-toolchain.toml, which is the one the mullvadvpn-app fork builds with
