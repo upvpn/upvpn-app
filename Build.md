@@ -62,7 +62,7 @@ TODO
 cargo install tauri-cli --version "^2.0.0" --locked
 winget install Volta.Volta # then restart shell
 volta setup # then restart shell
-volta install node@22.21.1
+volta install node@26.15.0
 cd upvpn-ui && npm i
 # With this "cargo tauri dev" should run the UI
 ```

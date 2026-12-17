@@ -86,7 +86,7 @@ RUN cargo install --locked cargo-make sd ripgrep && \
 
 # === Node ===
 
-ARG NODE_VERSION=22.21.1
+ARG NODE_VERSION=26.15.0
 
 RUN case "${TARGETARCH}" in \
         amd64) node_arch=x64 ;; \
