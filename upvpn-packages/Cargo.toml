@@ -1,6 +1,6 @@
 [package]
 name = "upvpn-packages"
-version = "1.2.0" # actual version
+version = "1.2.1" # actual version
 edition = "2021"
 publish = false
 license = "GPL-3.0"
