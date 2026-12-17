@@ -28,6 +28,14 @@ static SOCKET_PATH: OnceCell<PathBuf> = OnceCell::new();
 const CONFIG_FILENAME: &str = "upvpn.conf.toml";
 pub const DB_FILENAME: &str = "upvpn.db";
 
+/// The connection string of the database in `db_dir`.
+///
+/// There is no `//` after the scheme: what follows it is read as a host and a port by the
+/// `url` crate, which sea-orm validates the string with, and `C:\ProgramData\..` is not one.
+pub fn db_url_in(db_dir: &std::path::Path) -> String {
+    format!("sqlite:{}/{}?mode=rwc", db_dir.display(), DB_FILENAME)
+}
+
 pub fn config() -> &'static Config {
     #[cfg(windows)]
     let program_data_path = PathBuf::from(std::env::var("ProgramData").unwrap_or(
@@ -110,11 +118,7 @@ impl Config {
     }
 
     pub fn db_url(&self) -> String {
-        format!(
-            "sqlite://{}/{}?mode=rwc",
-            self.db_dir().display(),
-            DB_FILENAME
-        )
+        db_url_in(&self.db_dir())
     }
 
     pub fn rest_api_host_port(&self) -> &str {

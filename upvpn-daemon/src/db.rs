@@ -121,7 +121,7 @@ mod tests {
         let dir = temp_db_dir("new");
         restrict_to_daemon(&dir).unwrap();
 
-        let url = format!("sqlite://{}/{}?mode=rwc", dir.display(), DB_FILENAME);
+        let url = upvpn_config::db_url_in(&dir);
         let db = Db {
             connection: Database::connect(ConnectOptions::new(url)).await.unwrap(),
         };
