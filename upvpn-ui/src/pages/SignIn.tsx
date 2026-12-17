@@ -115,18 +115,9 @@ const SignIn = () => {
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between">
-            <label htmlFor="current-password" className="text-sm font-medium">
-              Password
-            </label>
-            <a
-              href={`${import.meta.env.UPVPN_URL}/forgot-password`}
-              target="_blank"
-              className="link text-xs"
-            >
-              Forgot password
-            </a>
-          </div>
+          <label htmlFor="current-password" className="text-sm font-medium">
+            Password
+          </label>
           <input
             id="current-password"
             name="password"
@@ -172,16 +163,30 @@ const SignIn = () => {
         )}
       </form>
 
-      <p className="mt-8 text-center text-sm text-fg-2">
-        Need an account?{" "}
-        <a
-          href={`${import.meta.env.UPVPN_URL}/sign-up`}
-          target="_blank"
-          className="link"
-        >
-          Sign up
-        </a>
-      </p>
+      {/* The links are after the form, so that Tab goes from the email to the
+          password and to the button without a link in between. */}
+      <div className="mt-8 flex flex-col items-center gap-1.5 text-sm text-fg-2">
+        <p>
+          Forgot your password?{" "}
+          <a
+            href={`${import.meta.env.UPVPN_URL}/forgot-password`}
+            target="_blank"
+            className="link"
+          >
+            Reset it
+          </a>
+        </p>
+        <p>
+          Need an account?{" "}
+          <a
+            href={`${import.meta.env.UPVPN_URL}/sign-up`}
+            target="_blank"
+            className="link"
+          >
+            Sign up
+          </a>
+        </p>
+      </div>
     </Welcome>
   );
 };
