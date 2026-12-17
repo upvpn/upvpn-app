@@ -25,7 +25,7 @@ upvpn-server = {path = "../upvpn-server"}
 upvpn-types = {path = "../upvpn-types"}
 upvpn-entity = {path = "../upvpn-entity"}
 upvpn-migration = {path = "../upvpn-migration"}
-sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
+sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio"] }
 chrono = "0.4.31"
 # The fork of mullvadvpn-app, at the upstream release: its Linux interface is still named
 # wg0-mullvad, to be renamed to upvpn in the fork later
