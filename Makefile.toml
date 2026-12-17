@@ -4,7 +4,7 @@ PWD = {script = ["pwd"]}
 REPO_ROOT = "${PWD}"
 BUILDER_TAG = {script = ["cat upvpn-packages/tag.txt"] }
 UPSTREAM_REPO = "git@github.com:upvpn/mullvadvpn-app.git"
-UPSTREAM_REV = "2026.7-beta1"
+UPSTREAM_REV = "2026.7-beta1-upvpn"
 UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
 RUSTUP_HOST = { script = ["rustup show | rg host | awk '{print $3}'"] }
 # in sh, as cmd.exe, which runs these scripts on Windows, takes ^ and quotes differently;

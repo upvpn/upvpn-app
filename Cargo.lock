@@ -4308,7 +4308,7 @@ dependencies = [
 [[package]]
 name = "mullvad-masque-proxy"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "anyhow",
  "bytes",
@@ -7206,7 +7206,7 @@ checksum = "7b2093cf4c8eb1e67749a6762251bc9cd836b6fc171623bd0a9d324d37af2417"
 [[package]]
 name = "talpid-cgroup"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "anyhow",
  "log",
@@ -7217,7 +7217,7 @@ dependencies = [
 [[package]]
 name = "talpid-core"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7272,7 +7272,7 @@ dependencies = [
 [[package]]
 name = "talpid-dbus"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "dbus",
  "libc",
@@ -7285,7 +7285,7 @@ dependencies = [
 [[package]]
 name = "talpid-dns"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "futures",
  "inotify",
@@ -7310,7 +7310,7 @@ dependencies = [
 [[package]]
 name = "talpid-error"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "log",
 ]
@@ -7318,7 +7318,7 @@ dependencies = [
 [[package]]
 name = "talpid-macos"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "anyhow",
  "libc",
@@ -7329,7 +7329,7 @@ dependencies = [
 [[package]]
 name = "talpid-net"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "libc",
  "log",
@@ -7342,7 +7342,7 @@ dependencies = [
 [[package]]
 name = "talpid-netstack"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "bytes",
  "either",
@@ -7357,7 +7357,7 @@ dependencies = [
 [[package]]
 name = "talpid-platform-metadata"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "rs-release",
  "talpid-dbus",
@@ -7368,7 +7368,7 @@ dependencies = [
 [[package]]
 name = "talpid-routing"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "bitflags 2.13.2",
  "futures",
@@ -7393,7 +7393,7 @@ dependencies = [
 [[package]]
 name = "talpid-tunnel"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "cfg-if",
  "futures",
@@ -7418,7 +7418,7 @@ dependencies = [
 [[package]]
 name = "talpid-tunnel-config-client"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "gotatun",
  "hyper-util",
@@ -7444,7 +7444,7 @@ dependencies = [
 [[package]]
 name = "talpid-types"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "base64 0.22.1",
  "ipnetwork",
@@ -7461,7 +7461,7 @@ dependencies = [
 [[package]]
 name = "talpid-windows"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "futures",
  "log",
@@ -7474,7 +7474,7 @@ dependencies = [
 [[package]]
 name = "talpid-wireguard"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "async-trait",
  "bitflags 1.3.2",
@@ -8674,7 +8674,7 @@ dependencies = [
 [[package]]
 name = "tunnel-obfuscation"
 version = "0.0.0"
-source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1#f94a679bab3b36c377eb1cc27ac4fc121917312c"
+source = "git+ssh://git@github.com/upvpn/mullvadvpn-app.git?tag=2026.7-beta1-upvpn#72c261789a4ad02ec662ced3501f0ebdafbe0634"
 dependencies = [
  "async-trait",
  "blake2",
