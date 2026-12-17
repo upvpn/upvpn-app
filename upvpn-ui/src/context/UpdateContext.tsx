@@ -21,6 +21,10 @@ import Spinner from "../components/ui/Spinner";
 // how long a session is given to end before the update is given up on
 const SESSION_END_TIMEOUT_MS = 90000;
 
+// The app is left open for days: it asks for an update as it starts, and
+// then this often.
+const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
 // Where the update of the app is at. An update the app cannot install itself
 // is "manual": the user gets it from the download page.
 export type UpdateStage =
@@ -36,8 +40,7 @@ export type UpdateStage =
 
 export interface UpdateContextInterface {
   stage: UpdateStage;
-  // asks the server, unless an update is being installed: by what shows the
-  // update, when it comes to be shown
+  // asks the server again, unless an update is being installed
   checkForUpdate: () => void;
   // downloads and installs the update: asks first when that ends a session
   startUpdate: () => void;
@@ -107,6 +110,12 @@ export const UpdateProvider = ({ children }: { children: ReactNode }) => {
       // no update is offered when it is not known that there is one
     }
   }, []);
+
+  useEffect(() => {
+    checkForUpdate();
+    const again = setInterval(checkForUpdate, CHECK_INTERVAL_MS);
+    return () => clearInterval(again);
+  }, [checkForUpdate]);
 
   useEffect(() => {
     const unlisten = listen<{ percent?: number | null }>(

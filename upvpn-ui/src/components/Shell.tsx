@@ -5,6 +5,7 @@ import { LayoutProvider, useLayout } from "../context/LayoutContext";
 import Home from "../pages/Home";
 import Sidebar from "./Sidebar";
 import AccountPane from "./AccountPane";
+import UpdatePill from "./UpdatePill";
 
 // a pane beside Home, or over it when the window has no room for it
 const paneClass = (overlay: boolean, side: "start" | "end"): string => {
@@ -99,6 +100,7 @@ function ShellLayout() {
               UpVPN
             </h1>
             <div data-tauri-drag-region className="h-full flex-1" />
+            <UpdatePill />
             <button
               type="button"
               className="icon-btn"
