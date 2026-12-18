@@ -25,7 +25,7 @@ static CONFIG: OnceCell<Config> = OnceCell::new();
 static CONFIG_DIR: OnceCell<PathBuf> = OnceCell::new();
 static LOG_DIR: OnceCell<PathBuf> = OnceCell::new();
 static SOCKET_PATH: OnceCell<PathBuf> = OnceCell::new();
-const CONFIG_FILENAME: &str = "upvpn.conf.toml";
+pub const CONFIG_FILENAME: &str = "upvpn.conf.toml";
 pub const DB_FILENAME: &str = "upvpn.db";
 
 /// The connection string of the database in `db_dir`.
@@ -113,6 +113,10 @@ impl Default for Config {
 }
 
 impl Config {
+    pub fn config_dir(&self) -> &Path {
+        self.config_dir.as_path()
+    }
+
     pub fn db_dir(&self) -> PathBuf {
         self.config_dir.join("db")
     }
