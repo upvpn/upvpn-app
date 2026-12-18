@@ -18,6 +18,9 @@ import LocationContext, {
 } from "../context/LocationContext";
 import { isDedicatedLocation } from "../lib/dedicated";
 
+// How often the daemon is asked whether the account was signed in from elsewhere
+const SIGNED_IN_POLL_MS = 2000;
+
 const GoogleLogo = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -65,6 +68,47 @@ const SignIn = () => {
       navigate("/");
     }
   }, [signedIn]);
+
+  const busy = checking || googleSignInChecking;
+
+  // The account can be signed in from elsewhere while this page is shown: by
+  // `upvpn sign-in` of the cli. The daemon sends no event for it, so it is
+  // asked. Not while signing in from here: the answer to that is awaited, and
+  // an older answer of the daemon must not stop the events it starts.
+  useEffect(() => {
+    if (busy) {
+      return;
+    }
+
+    let stale = false;
+
+    const check = async () => {
+      if (document.visibilityState !== "visible") {
+        // a hidden window is brought up to date when it is shown
+        return;
+      }
+      try {
+        const isSignedIn = (await invoke("is_signed_in")) as boolean;
+        if (isSignedIn && !stale) {
+          info("signed in from outside the app");
+          navigate("/");
+        }
+      } catch (e) {
+        // the daemon is not answering: it is asked again
+      }
+    };
+
+    const interval = setInterval(check, SIGNED_IN_POLL_MS);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+
+    return () => {
+      stale = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [busy]);
 
   const onSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
@@ -115,8 +159,6 @@ const SignIn = () => {
 
     cancelGoogleSignIn();
   };
-
-  const busy = checking || googleSignInChecking;
 
   return (
     <Welcome>
