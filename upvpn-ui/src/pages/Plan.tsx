@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "react-hot-toast";
@@ -7,7 +7,8 @@ import { DateTime } from "luxon";
 import Sheet, { SheetButton } from "../components/ui/Sheet";
 import Spinner from "../components/ui/Spinner";
 import { PurchasePlan, UiError, UserPlan } from "../lib/types";
-import { handleError } from "../lib/util";
+import { error as logError } from "@tauri-apps/plugin-log";
+import { handleError, isUnauthenticated } from "../lib/util";
 
 // same fixed plans as Android and iOS apps
 const PREPAID_AMOUNTS_CENTS = [499, 999, 1499, 2500];
@@ -20,6 +21,10 @@ const dollars = (cents: number): string => {
   const sign = cents < 0 ? "-" : "";
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
 };
+
+// the daemon or the server refused the token: handled by signing out
+const isSignedOut = (error: UiError): boolean =>
+  isUnauthenticated(error) || (error.type === "Rest" && error.status === 401);
 
 // a refresh asked for is shown for at least this long: an answer which comes
 // at once would otherwise look like nothing happened
@@ -144,15 +149,30 @@ function Plan() {
   // premium locations. The yearly plan is offered to those who are not on it.
   const canUpgrade = userPlan?.type === "PayAsYouGo";
 
-  const loadUserPlan = async () => {
-    setErrored(false);
+  // whether a plan was fetched, for what is not rendered again with it: the
+  // reload when the window regains focus
+  const planLoaded = useRef(false);
+
+  // A plan that is shown stays when it cannot be fetched again: it is replaced
+  // by the error only when there is none to show.
+  // quiet: a reload nobody asked for, whose failure is not shown either,
+  // unless it is the server refusing the token: the user is signed out then.
+  const loadUserPlan = async (quiet: boolean = false) => {
     try {
       const plan = await invoke<UserPlan>("user_plan");
+      planLoaded.current = true;
       setUserPlan(plan);
+      setErrored(false);
     } catch (e) {
-      setErrored(true);
       const error = e as UiError;
-      handleError(error, navigate);
+      if (!planLoaded.current) {
+        setErrored(true);
+        handleError(error, navigate);
+      } else if (!quiet || isSignedOut(error)) {
+        handleError(error, navigate);
+      } else {
+        logError(`failed to reload plan: ${JSON.stringify(error)}`);
+      }
     }
     setLoading(false);
   };
@@ -177,7 +197,7 @@ function Plan() {
     // reload when window regains focus: user may have
     // completed purchase in browser
     const onFocus = () => {
-      loadUserPlan();
+      loadUserPlan(true);
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
@@ -290,7 +310,13 @@ function Plan() {
 
       {!loading && errored && (
         <div className="flex h-40 items-center justify-center">
-          <button className="btn" onClick={loadUserPlan}>
+          <button
+            className="btn"
+            onClick={() => {
+              setLoading(true);
+              loadUserPlan();
+            }}
+          >
             Couldn't load plan, retry
             <RefreshCw size={15} strokeWidth={2} />
           </button>
