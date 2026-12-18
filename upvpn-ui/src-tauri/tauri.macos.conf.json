@@ -2,6 +2,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "fullscreen": false,
         "title": "UpVPN",
         "width": 680,

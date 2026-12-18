@@ -92,6 +92,28 @@ fn main() {
             {
                 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 
+                // The window is made here and not from the config ("create": false),
+                // as where the traffic lights sit depends on the version of macOS:
+                // the y given is added to the height of the title bar, it is not the
+                // centre of the buttons, and the buttons of macOS 26 are of another
+                // size. The y of the config is for macOS 26 and later. A macOS 26
+                // that answers as 16 for compatibility is covered by the comparison.
+                let window_config = &app.config().app.windows[0];
+                let mut window_builder =
+                    tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?;
+                let before_macos_26 = matches!(
+                    tauri_plugin_os::version(),
+                    tauri_plugin_os::Version::Semantic(major, _, _) if major < 16
+                );
+                if before_macos_26 {
+                    if let Some(position) = &window_config.traffic_light_position {
+                        window_builder = window_builder.traffic_light_position(
+                            tauri::LogicalPosition::new(position.x, position.y - 4.0),
+                        );
+                    }
+                }
+                window_builder.build()?;
+
                 let quit_item =
                     MenuItem::with_id(app, "macos_quit", "Quit", true, Some("CmdOrCtrl+Q"))?;
                 let submenu = Submenu::with_id_and_items(
