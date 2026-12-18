@@ -74,7 +74,22 @@ impl Resolve for ApiResolver {
                 // port 0: replaced with the port of the request
                 .map(|(_, ip)| SocketAddr::new(ip, 0));
 
-            let addrs = match tokio::net::lookup_host((host.as_str(), 0)).await {
+            // No longer than RESOLVE_TIMEOUT, which is less than the time a request has to
+            // connect: where the firewall drops the lookup instead of refusing it, the
+            // pinned address is still tried.
+            let resolved = tokio::time::timeout(
+                RESOLVE_TIMEOUT,
+                tokio::net::lookup_host((host.as_str(), 0)),
+            )
+            .await
+            .unwrap_or_else(|_| {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    format!("resolving {host} timed out"),
+                ))
+            });
+
+            let addrs = match resolved {
                 Ok(resolved) => order(resolved.collect(), pinned),
                 Err(err) => match pinned {
                     Some(pinned) => vec![pinned],
