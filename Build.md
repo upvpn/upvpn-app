@@ -16,8 +16,7 @@ cargo install cargo-about --features cli
 
 ### Setup Git
 
-The talpid crates come from the mullvadvpn-app fork, a private repository that is cloned
-over ssh:
+For crates used via git repo:
 ```
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 ```

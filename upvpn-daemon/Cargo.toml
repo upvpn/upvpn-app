@@ -27,8 +27,6 @@ upvpn-entity = {path = "../upvpn-entity"}
 upvpn-migration = {path = "../upvpn-migration"}
 sea-orm = { version = "2.0", features = ["sqlx-sqlite", "runtime-tokio"] }
 chrono = "0.4.31"
-# The fork of mullvadvpn-app, at the upstream release: its Linux interface is still named
-# wg0-mullvad, to be renamed to upvpn in the fork later
 talpid-core = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.7-beta1-upvpn" }
 talpid-dns = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.7-beta1-upvpn" }
 talpid-routing = { git = "ssh://git@github.com/upvpn/mullvadvpn-app.git", tag = "2026.7-beta1-upvpn" }
