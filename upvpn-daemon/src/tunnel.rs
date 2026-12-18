@@ -7,7 +7,7 @@ use talpid_types::net::{
 };
 use upvpn_entity::device::Entity as Device;
 use upvpn_entity::vpn_session::Entity as VpnSession;
-use upvpn_migration::sea_orm::{DatabaseConnection, EntityTrait};
+use upvpn_migration::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use upvpn_types::device::DeviceDetails;
 
 use crate::db::Db;
@@ -23,7 +23,10 @@ impl ParameterGenerator {
 }
 
 async fn generate_parameter(db: DatabaseConnection) -> Result<TunnelParameters, String> {
+    // The session in progress: a record marked for deletion is of an earlier session, kept
+    // until the server has ended it, and has the server and the keys of that one or none.
     let vpn_session = VpnSession::find()
+        .filter(upvpn_entity::vpn_session::Column::MarkForDeletion.eq(false))
         .one(&db)
         .await
         .map_err(|e| e.to_string())?
