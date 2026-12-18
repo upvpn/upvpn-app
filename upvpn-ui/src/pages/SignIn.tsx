@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useNavigate } from "react-router-dom";
 import Spinner from "../components/ui/Spinner";
@@ -7,6 +7,16 @@ import { handleError } from "../lib/util";
 import { UiError } from "../lib/types";
 import useAuthStatus from "../hooks/useAuthStatus";
 import Welcome from "../components/Welcome";
+import AccountContext, {
+  AccountContextInterface,
+} from "../context/AccountContext";
+import DedicatedServerContext, {
+  DedicatedServerContextInterface,
+} from "../context/DedicatedServerContext";
+import LocationContext, {
+  LocationContextInterface,
+} from "../context/LocationContext";
+import { isDedicatedLocation } from "../lib/dedicated";
 
 const GoogleLogo = () => (
   <svg
@@ -30,6 +40,25 @@ const SignIn = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [googleSignInChecking, setGoogleSignInChecking] = useState(false);
+
+  const { clearAccount } = useContext(AccountContext) as AccountContextInterface;
+  const { clearServers } = useContext(
+    DedicatedServerContext
+  ) as DedicatedServerContextInterface;
+  const { selected, setLocation } = useContext(
+    LocationContext
+  ) as LocationContextInterface;
+
+  // Every way out of an account ends here: signing out, and being signed out
+  // when the server refuses the token. What the app kept of that account is
+  // dropped, so that the next one to sign in does not see it.
+  useEffect(() => {
+    clearAccount();
+    clearServers();
+    if (selected !== undefined && isDedicatedLocation(selected)) {
+      setLocation(undefined);
+    }
+  }, []);
 
   useEffect(() => {
     if (signedIn) {

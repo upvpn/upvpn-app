@@ -39,6 +39,8 @@ export interface DedicatedServerContextInterface {
   awaitingPurchase: boolean;
   getServers: () => void;
   purchaseStarted: () => void;
+  // signed out: the servers are those of the account that was signed in
+  clearServers: () => void;
 }
 
 const DedicatedServerContext = createContext<
@@ -104,6 +106,17 @@ export const DedicatedServerProvider = ({
     setCodesAtPurchase(servers.map((server) => server.code));
   };
 
+  const clearServers = () => {
+    // an answer still on its way is of the account that was signed in
+    latestRequest.current++;
+    setLoadingServers(false);
+    setServers([]);
+    setLimit(0);
+    setServersLoaded(false);
+    setServersErrored(false);
+    setCodesAtPurchase(undefined);
+  };
+
   // Connections in use on a server change when a vpn session on it starts,
   // and when it ends: the servers are fetched once for each. Not while the
   // session is set up or ended, when the answer would be the same as before.
@@ -149,12 +162,20 @@ export const DedicatedServerProvider = ({
     }
   }, [servers, serversLoaded, serversErrored, selected, inProgress]);
 
+  // the server that was bought is in the list
+  useEffect(() => {
+    if (
+      codesAtPurchase !== undefined &&
+      servers.some((server) => !codesAtPurchase.includes(server.code))
+    ) {
+      setCodesAtPurchase(undefined);
+    }
+  }, [servers, codesAtPurchase]);
+
+  // Counted from when the checkout was opened, and not from the last time the
+  // servers were fetched: they are fetched every few seconds during the wait.
   useEffect(() => {
     if (codesAtPurchase === undefined) {
-      return;
-    }
-    if (servers.some((server) => !codesAtPurchase.includes(server.code))) {
-      setCodesAtPurchase(undefined);
       return;
     }
     const timeout = setTimeout(
@@ -162,7 +183,7 @@ export const DedicatedServerProvider = ({
       AWAIT_PURCHASE_MS
     );
     return () => clearTimeout(timeout);
-  }, [servers, codesAtPurchase]);
+  }, [codesAtPurchase]);
 
   return (
     <DedicatedServerContext.Provider
@@ -175,6 +196,7 @@ export const DedicatedServerProvider = ({
         awaitingPurchase: codesAtPurchase !== undefined,
         getServers,
         purchaseStarted,
+        clearServers,
       }}
     >
       {children}
