@@ -7,11 +7,28 @@ import "./index.css";
 import App from "./App";
 import { platform } from "./lib/platform";
 
+// inputs text is typed in, of those the app has
+const TEXT_INPUT_TYPES = ["text", "email", "password", "search", "url", "tel", "number"];
+
 // what index.css draws differently by platform: the title bar, the window edge
 document.documentElement.dataset.platform = platform;
 
+// No context menu of the webview (reload, back, inspect), except where text is
+// typed: there it is how to paste, as in the email and password of sign in.
 if (import.meta.env.PROD) {
-  document.addEventListener("contextmenu", (event) => event.preventDefault());
+  document.addEventListener("contextmenu", (event) => {
+    const target = event.target;
+    const editable =
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement &&
+          !target.disabled &&
+          TEXT_INPUT_TYPES.includes(target.type)));
+    if (!editable) {
+      event.preventDefault();
+    }
+  });
 }
 
 const start = async () => {
