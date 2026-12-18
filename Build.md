@@ -182,7 +182,7 @@ of it and installs it: see `upvpn-ui/src-tauri/src/commands/update.rs`.
 Made once, and kept out of the repository:
 
 ```
-cd upvpn-ui && npm run tauri -- signer generate -w ~/.tauri/upvpn-update.key
+cd upvpn-ui && npm run tauri -- signer generate -w <path-to-key>
 ```
 
 The public key it prints goes in `plugins.updater.pubkey` of
@@ -195,12 +195,10 @@ An installer is signed as the last thing that is done to it: the pkg after it is
 and stapled, the msi after `SIGN=true cargo make msi`. Each gets a `.sig` file beside it.
 
 ```
-export TAURI_SIGNING_PRIVATE_KEY_PATH=~/.tauri/upvpn-update.key
+export TAURI_SIGNING_PRIVATE_KEY_PATH=<path-to-key>
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...
 
-cargo make sign-update dist/linux-amd64/*.deb dist/linux-amd64/*.rpm
-cargo make sign-update target/pkg/UpVPN-<version>-<arch>.pkg
-cargo make sign-update upvpn-packages/windows/UpVPN-<x64|arm64>-<version>.msi
+cargo make sign-update <package-paths|wildcard-paths>
 ```
 
 ### The manifest
@@ -209,7 +207,7 @@ With the installers of all platforms and their `.sig` files in one directory, an
 address they are served under:
 
 ```
-cargo make update-manifest dist/release https://downloads.example.com/desktop/<version>
+cargo make update-manifest dist/release https://upvpn-packages.upvpn.app/v<version>
 ```
 
 writes to `dist/latest.json` what the API gives at `/api/v1/desktop-update/latest.json`: the version, and for
