@@ -98,7 +98,7 @@ fn linux_package() -> Option<LinuxPackage> {
         }),
         Some(BundleType::Rpm) => Some(LinuxPackage {
             extension: "rpm",
-            install: &["/usr/bin/rpm", "-U"],
+            install: RPM,
         }),
         _ => None,
     }
@@ -118,6 +118,13 @@ const APT_GET: &[&str] = &[
     "-o",
     "DPkg::Lock::Timeout=60",
 ];
+
+/// Upgrades to the rpm, and fails on a dependency that is missing. The rpm has no signature
+/// of its own, and rpm refuses such a package where it enforces signatures (Fedora 45): the
+/// check of the signature is left out, as the updater has checked its own signature of this
+/// very file. The digests of the package are still checked.
+#[cfg(target_os = "linux")]
+const RPM: &[&str] = &["/usr/bin/rpm", "-U", "--nosignature"];
 
 /// Where there is no apt-get: installs the deb, and fails on a dependency that is missing
 #[cfg(target_os = "linux")]
