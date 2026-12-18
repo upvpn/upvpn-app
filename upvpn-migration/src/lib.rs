@@ -6,6 +6,7 @@ mod m20230603_133805_create_token;
 mod m20230603_133832_create_recent_locations;
 mod m20260802_000001_create_account;
 mod m20261203_000001_vpn_session_preshared_key;
+mod m20261217_000001_create_api_address;
 
 pub struct Migrator;
 
@@ -19,6 +20,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20230603_133832_create_recent_locations::Migration),
             Box::new(m20260802_000001_create_account::Migration),
             Box::new(m20261203_000001_vpn_session_preshared_key::Migration),
+            Box::new(m20261217_000001_create_api_address::Migration),
         ]
     }
 }

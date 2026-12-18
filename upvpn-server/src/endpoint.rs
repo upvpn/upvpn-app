@@ -30,6 +30,15 @@ pub fn pinned() -> Option<IpAddr> {
         .and_then(|pinned| pinned.as_ref().map(|(_, ip)| *ip))
 }
 
+/// Pins an address of the API known from before, the one saved when the host was last
+/// resolved: requests fall back to it, and it is the one let through the firewall, until
+/// the host is resolved again.
+pub fn pin(host: String, ip: IpAddr) {
+    if let Ok(mut pinned) = PINNED.write() {
+        *pinned = Some((host, ip));
+    }
+}
+
 /// Resolves the API's host and pins the IPv4 address found: the one to let through the
 /// firewall. None when it cannot be resolved now, the address pinned earlier then stays.
 pub async fn resolve_and_pin() -> Option<SocketAddr> {

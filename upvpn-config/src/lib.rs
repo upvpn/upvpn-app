@@ -101,9 +101,10 @@ impl Default for Config {
             socket_path: SOCKET_PATH.get().unwrap().into(),
             control_socket_group: None,
             daemon_log_filename: "upvpn-daemon.log".into(),
-            // The API is let through the firewall at the address its host resolves to; this
-            // one is used only until the host is resolved for the first time.
-            allowed_endpoint_ipv4: IpAddr::V4(Ipv4Addr::new(168, 220, 80, 137)),
+            // The API is let through the firewall at the address its host resolves to, which
+            // the daemon saves; this one is used only until the host is resolved for the
+            // first time.
+            allowed_endpoint_ipv4: IpAddr::V4(Ipv4Addr::new(213, 188, 207, 130)),
             license_file_path: None,
             google_client_id: Some(
                 "829217973088-2ctli5t6skoehr97l9jnh9qg4bndmsh2.apps.googleusercontent.com".into(),

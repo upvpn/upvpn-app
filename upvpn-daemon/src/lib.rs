@@ -4,10 +4,11 @@ use talpid_core::tunnel_state_machine;
 use talpid_core::tunnel_state_machine::LockdownMode;
 use talpid_dns::DnsConfig;
 use talpid_routing::RouteManagerHandle;
-use talpid_types::net::{AllowedClients, AllowedEndpoint, Endpoint};
+use talpid_types::net::{AllowedClients, AllowedEndpoint, Connectivity, Endpoint};
 use tokio::sync::oneshot;
 
 pub mod account_storage;
+pub mod api_address;
 pub mod cleanup;
 pub mod controller;
 pub mod daemon;
@@ -37,6 +38,7 @@ pub type AckTx = oneshot::Sender<()>;
 use std::{error::Error, net::SocketAddr, path::PathBuf};
 
 use crate::{
+    api_address::ApiAddressStorage,
     controller::ControllerServer,
     daemon::{DaemonCommandChannel, DaemonEventSender},
     db::Db,
@@ -120,15 +122,23 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
     )
     .await;
 
-    let (offline_state_tx, mut offline_state_rx) = futures_channel::mpsc::unbounded();
+    let (offline_state_tx, mut offline_state_rx) =
+        futures_channel::mpsc::unbounded::<Connectivity>();
 
-    //todo: make better use of offline_state_rx:
+    // The daemon is told when the network is back: the API's host is resolved again then,
+    // which a daemon that started without network could not do.
     let mut offline_watcher_shutdown = shutdown_manager.new_shutdown();
+    let online_event_sender = DaemonEventSender::from(daemon_command_channel.sender());
     tokio::spawn(async move {
+        let mut was_offline = false;
         while !offline_watcher_shutdown.is_shutdown() {
             tokio::select! {
-                Some(offline) = offline_state_rx.next() => {
-                    tracing::info!("Connectivity: {offline:?}");
+                Some(connectivity) = offline_state_rx.next() => {
+                    tracing::info!("Connectivity: {connectivity:?}");
+                    if was_offline && connectivity.is_online() {
+                        let _ = online_event_sender.send(daemon::DaemonEvent::Online);
+                    }
+                    was_offline = connectivity.is_offline();
                 },
                 _  = offline_watcher_shutdown.recv() => {
                     tracing::info!("shutting down offline watcher");
@@ -138,21 +148,32 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
         }
     });
 
+    let api_address_storage = ApiAddressStorage::new(db.connection());
     let tunnel_parameters_generator = ParameterGenerator::new(db);
 
     #[cfg(target_os = "windows")]
     let (_volume_update_tx, volume_update_rx) = futures::channel::mpsc::unbounded();
 
     // The address of the API as its host resolves now; it is resolved again whenever a
-    // session is started. Without network yet, the configured address stands in until then.
-    let api_address = match upvpn_server::endpoint::resolve_and_pin().await {
+    // session is started. Without network yet, the address saved when the host was last
+    // resolved stands in until then, and the configured one where none was ever saved.
+    api_address_storage.restore().await;
+    let api_address = match api_address_storage.resolve().await {
         Some(address) => address,
         None => {
             let port = upvpn_server::endpoint::api_host_port()
                 .map(|(_, port)| port)
                 .unwrap_or(443);
-            tracing::warn!("could not resolve the API's host, the firewall allows the configured address until it is");
-            SocketAddr::new(*config.allowed_endpoint_ipv4(), port)
+            match upvpn_server::endpoint::pinned() {
+                Some(ip) => {
+                    tracing::warn!("could not resolve the API's host, the firewall allows its last known address until it is");
+                    SocketAddr::new(ip, port)
+                }
+                None => {
+                    tracing::warn!("could not resolve the API's host, the firewall allows the configured address until it is");
+                    SocketAddr::new(*config.allowed_endpoint_ipv4(), port)
+                }
+            }
         }
     };
     let allowed_endpoint = allowed_endpoint(api_address);
@@ -221,6 +242,7 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
         controller_server_and_event_broadcaster,
         tunnel_state_machine_handle,
         location_storage,
+        api_address_storage,
         Some(shutdown_manager.new_shutdown()),
     ))
 }

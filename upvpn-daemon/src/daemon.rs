@@ -14,6 +14,7 @@ use upvpn_types::{
 use uuid::Uuid;
 
 use crate::{
+    api_address::ApiAddressStorage,
     controller::ControllerServerAndEventBroadcaster,
     device::{handler::DeviceHandler, storage::DeviceStorage, DeviceError},
     location_storage::LocationStorage,
@@ -38,6 +39,7 @@ pub struct Daemon {
     vpn_session_handler: VpnSessionHandler,
     tunnel_state_machine_handle: TunnelStateMachineHandle,
     location_storage: LocationStorage,
+    api_address_storage: ApiAddressStorage,
     shutdown: Option<Shutdown>,
     /// request id of the new session the server is being asked for and has not answered yet
     requesting: Option<Uuid>,
@@ -140,6 +142,11 @@ impl From<DaemonCommandSender> for DaemonEventSender {
     }
 }
 
+/// How many times the API's host is resolved when the network is back: the resolver of the
+/// OS may not be ready the moment the network is.
+const ONLINE_RESOLVE_ATTEMPTS: u32 = 3;
+const RESOLVE_RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// All possible events that can happen during the lifetime of a Daemon
 #[derive(Debug)]
 pub enum DaemonEvent {
@@ -158,6 +165,8 @@ pub enum DaemonEvent {
     VpnSessionStatus(VpnSessionStatus),
     /// Tunnel has changed state.
     TunnelStateTransition(TunnelStateTransition),
+    /// The network is back after the machine was offline
+    Online,
 }
 
 impl From<TunnelStateTransition> for DaemonEvent {
@@ -194,6 +203,7 @@ impl Display for DaemonEvent {
                 Err(err) => format!("NewSessionResult: {request_id} failed: {err}"),
             },
             DaemonEvent::Shutdown => "Shutdown".into(),
+            DaemonEvent::Online => "Online".into(),
             DaemonEvent::VpnSessionStatus(status) => format!("VpnSessionStatus: {status}"),
             DaemonEvent::TunnelStateTransition(transition) => match transition {
                 TunnelStateTransition::Disconnected { .. } => {
@@ -235,6 +245,7 @@ impl Daemon {
         controller_server_and_event_broadcaster: ControllerServerAndEventBroadcaster,
         tunnel_state_machine_handle: TunnelStateMachineHandle,
         location_storage: LocationStorage,
+        api_address_storage: ApiAddressStorage,
         shutdown: Option<Shutdown>,
     ) -> Self {
         let (daemon_command_sender, daemon_receiver) = dc.destructure();
@@ -250,6 +261,7 @@ impl Daemon {
             controller_server_and_event_broadcaster,
             tunnel_state_machine_handle,
             location_storage,
+            api_address_storage,
             shutdown,
             requesting: None,
         }
@@ -330,6 +342,7 @@ impl Daemon {
             DaemonEvent::TunnelStateTransition(transition) => {
                 self.handle_tunnel_state_transition(transition).await
             }
+            DaemonEvent::Online => self.refresh_allowed_endpoint(ONLINE_RESOLVE_ATTEMPTS),
             DaemonEvent::Shutdown => {}
         }
     }
@@ -476,7 +489,7 @@ impl Daemon {
 
         // the network is open now: the firewall of the session to come lets the API
         // through at the address its host has at this time
-        self.refresh_allowed_endpoint();
+        self.refresh_allowed_endpoint(1);
 
         let new_session = NewSession {
             request_id,
@@ -571,15 +584,24 @@ impl Daemon {
 
     /// Resolves the API's host and has the tunnel state machine let that address through
     /// the firewall, in a task: the address is in place by the time the tunnel is set up.
-    fn refresh_allowed_endpoint(&self) {
+    /// An address that is new is saved, for the next start of the daemon. The host is
+    /// resolved up to `attempts` times, [`RESOLVE_RETRY_DELAY`] apart.
+    fn refresh_allowed_endpoint(&self, attempts: u32) {
         let command_tx = self.tunnel_state_machine_handle.command_tx().clone();
+        let api_address_storage = self.api_address_storage.clone();
         tokio::spawn(async move {
-            if let Some(addr) = upvpn_server::endpoint::resolve_and_pin().await {
-                let (tx, _rx) = futures::channel::oneshot::channel();
-                let _ = command_tx.unbounded_send(TunnelCommand::AllowEndpoint(
-                    crate::allowed_endpoint(addr),
-                    tx,
-                ));
+            for attempt in 1..=attempts {
+                if let Some(addr) = api_address_storage.resolve().await {
+                    let (tx, _rx) = futures::channel::oneshot::channel();
+                    let _ = command_tx.unbounded_send(TunnelCommand::AllowEndpoint(
+                        crate::allowed_endpoint(addr),
+                        tx,
+                    ));
+                    return;
+                }
+                if attempt < attempts {
+                    tokio::time::sleep(RESOLVE_RETRY_DELAY).await;
+                }
             }
         });
     }
