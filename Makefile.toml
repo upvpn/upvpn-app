@@ -2,14 +2,23 @@
 CARGO_MAKE_EXTEND_WORKSPACE_MAKEFILE = true
 PWD = {script = ["pwd"]}
 REPO_ROOT = "${PWD}"
-BUILDER_TAG = {script = ["cat upvpn-packages/tag.txt"] }
+# hash of the Dockerfile of the builder image, as the builder task of upvpn-packages tags it;
+# in sh, as cmd.exe has no cut
+BUILDER_TAG = { script = ["sh -c \"git hash-object upvpn-packages/Dockerfile | cut -c1-12\""] }
 UPSTREAM_REPO = "git@github.com:upvpn/mullvadvpn-app.git"
-UPSTREAM_REV = "2023.3.upvpn"
+UPSTREAM_REV = "2026.7-beta1-upvpn"
 UPSTREAM_REPO_PATH = "${PWD}/.upvpn/mullvadvpn-app"
 RUSTUP_HOST = { script = ["rustup show | rg host | awk '{print $3}'"] }
-APP_VERSION = { script = ["grep version upvpn-packages/Cargo.toml | cut -d '\"' -f2"]}
+# in sh, as cmd.exe, which runs these scripts on Windows, takes ^ and quotes differently;
+# \042 is the double quote
+APP_VERSION = { script = ["sh -c \"grep -m1 ^version upvpn-packages/Cargo.toml | cut -d= -f2 | cut -d# -f1 | tr -d ' \\042\\r'\""] }
 TARGET = { script = ["echo ${RUSTUP_HOST}"], condition = { env_not_set = ["TARGET"] } }
-STRIP = {script = ["([ ${TARGET} = \"aarch64-unknown-linux-gnu\" ] && echo \"--no-strip\") || echo \"--strip\""]}
+# Windows, x86_64-pc-windows-msvc or aarch64-pc-windows-msvc: the architecture as the installer
+# names it, and the platform of the Visual Studio solution of winfw
+WIN_ARCH = { script = ["sh -c \"case ${TARGET} in aarch64*) echo arm64;; *) echo x64;; esac\""] }
+WINFW_PLATFORM = { script = ["sh -c \"case ${TARGET} in aarch64*) echo ARM64;; *) echo x64;; esac\""] }
+# architecture of the Linux packages and of the image they are built in: amd64 or arm64
+LINUX_ARCH = { script = ["uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/"], condition = { env_not_set = ["LINUX_ARCH"] } }
 
 
 [tasks.release-build]
@@ -17,38 +26,19 @@ workspace = false
 command = "cargo"
 args = ["build", "--release", "--target", "${TARGET}"]
 
-[tasks.deb]
+[tasks.linux-binaries]
 workspace = false
-command = "cargo"
-args = ["deb", "-p", "upvpn-packages", "--target", "${TARGET}", "${STRIP}", "${@}"]
-dependencies = ["oss", "ui", "wglib"]
-
-[tasks.rpm]
-workspace = false
-command = "cargo"
-args = ["generate-rpm", "-p", "upvpn-packages", "--target", "${TARGET}", "${@}"]
-dependencies = ["oss", "ui", "wglib", "release-build", "strip"]
-
-[tasks.rpm-no-build]
-workspace = false
-command = "cargo"
-args = ["generate-rpm", "-p", "upvpn-packages", "--target", "${TARGET}", "${@}"]
-dependencies = ["ui", "wglib", "strip"]
-
-[tasks.strip]
-workspace = false
+script_runner = "sh"
+script_extension = "sh"
 script = '''
-CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-target}
-
-if [ "${STRIP:-}" = "--strip" ]; then
-    for file in upvpn upvpn-ui upvpn-daemon
-    do
-        output="${CARGO_TARGET_DIR}/${TARGET}/release/${file}"
-        if [ -f "${output}" ]; then
-            strip "${output}"
-        fi
-    done
-fi
+#!/usr/bin/env bash
+set -eu
+# The daemon and the CLI, which the Tauri bundler puts in the packages as files
+# (upvpn-ui/src-tauri/tauri.linux.conf.json). The bundler builds the app itself.
+cargo build --release -p upvpn-daemon -p upvpn-cli
+target_dir=$(cargo metadata --no-deps --format-version 1 | jq -r .target_directory)
+mkdir -p target/package/linux
+cp "${target_dir}/release/upvpn" "${target_dir}/release/upvpn-daemon" target/package/linux/
 '''
 
 [tasks.pkg]
@@ -56,70 +46,70 @@ workspace = false
 script = '''
 tempdir=$(mktemp -d 2>/dev/null || mktemp -d -t 'mytmpdir')
 cp -R upvpn-packages/macos ${tempdir}
-cp upvpn-assets/icons/icon.icns ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp upvpn-packages/upvpn-oss-licenses.html ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp target/${TARGET}/release/upvpn ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp target/${TARGET}/release/upvpn-daemon ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/Resources
-cp target/${TARGET}/release/upvpn-ui ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/MacOS
-rm ${tempdir}/macos/pkg/root/Applications/upvpn.app/Contents/MacOS/.gitkeep
+# "UpVPN Desktop": the app of the Mac App Store is UpVPN.app
+app="${tempdir}/macos/pkg/root/Applications/UpVPN Desktop.app"
+cp upvpn-assets/icons/icon.icns "${app}/Contents/Resources"
+cp upvpn-packages/upvpn-oss-licenses.html "${app}/Contents/Resources"
+cp target/${TARGET}/release/upvpn "${app}/Contents/Resources"
+cp target/${TARGET}/release/upvpn-daemon "${app}/Contents/Resources"
+cp target/${TARGET}/release/upvpn-ui "${app}/Contents/MacOS"
+rm "${app}/Contents/MacOS/.gitkeep"
 pushd ${tempdir}/macos
 ./build.sh "${APP_VERSION}"
 popd
 mkdir -p target/pkg
-AARCH=$(uname -m)
-cp ${tempdir}/macos/upvpn-${APP_VERSION}.pkg target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg
-echo "Output: target/pkg/upvpn-${APP_VERSION}-${AARCH}.pkg"
+# of what is built, which is not always what it is built on: the updater of the app is given
+# the package by this name (upvpn-packages/update-manifest.sh)
+case ${TARGET} in aarch64*) AARCH=arm64 ;; x86_64*) AARCH=x86_64 ;; *) AARCH=$(uname -m) ;; esac
+cp ${tempdir}/macos/UpVPN-${APP_VERSION}.pkg target/pkg/UpVPN-${APP_VERSION}-${AARCH}.pkg
+echo "Output: target/pkg/UpVPN-${APP_VERSION}-${AARCH}.pkg"
 rm -r ${tempdir}
 '''
-dependencies = ["oss", "ui", "wglib", "release-build"]
+dependencies = ["oss", "ui", "release-build"]
 
 [tasks.setupupstream]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
+set -e
 mkdir -p ${UPSTREAM_REPO_PATH}
 
 if [ ! -d ${UPSTREAM_REPO_PATH}/.git ]; then
     git clone ${UPSTREAM_REPO} ${UPSTREAM_REPO_PATH}
-    cd ${UPSTREAM_REPO_PATH} && git submodule update --init && cd -
 fi
 
 cd ${UPSTREAM_REPO_PATH}
 git fetch --all --tags
 git checkout ${UPSTREAM_REV}
+# after the checkout: the submodules, and their commits, are those of the revision
+git submodule update --init
 '''
-
-[tasks.wglib]
-workspace = false
-script_runner = "sh"
-script = '''
-#!/usr/bin/env bash
-cd ${UPSTREAM_REPO_PATH}
-./wireguard/build-wireguard-go.sh "${TARGET}"
-cp -r ${UPSTREAM_REPO_PATH}/build ${REPO_ROOT}
-'''
-dependencies = ["cargo-config", "setupupstream"]
 
 [tasks.winfw]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
-output_dir=${REPO_ROOT}/windows/${TARGET}
+set -eu
+# winfw.dll and winfw.lib for the target, which need not be the architecture of this machine
+output_dir=${REPO_ROOT}/windows/${TARGET}/${WINFW_PLATFORM}-Release
 mkdir -p ${output_dir}
 cd ${UPSTREAM_REPO_PATH}
-IS_RELEASE=true CPP_BUILD_MODES=Release ./build-windows-modules.sh
-cp -r ${UPSTREAM_REPO_PATH}/windows/winfw/bin/x64-Release/ ${output_dir}
+IS_RELEASE=true CPP_BUILD_MODES=Release CPP_BUILD_TARGETS=${WINFW_PLATFORM} ./build-windows-modules.sh winfw
+cp -r ${UPSTREAM_REPO_PATH}/windows/winfw/bin/${WINFW_PLATFORM}-Release/. ${output_dir}
 '''
 
 [tasks.windows]
 workspace = false
-dependencies = ["oss", "cargo-config", "setupupstream", "wglib", "ui", "winfw", "release-build"]
+dependencies = ["oss", "cargo-config", "setupupstream", "ui", "winfw", "release-build"]
 
 [tasks.windows-sign]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
@@ -127,27 +117,31 @@ set -eu
     target/${TARGET}/release/upvpn.exe \
     target/${TARGET}/release/upvpn-ui.exe \
     target/${TARGET}/release/upvpn-daemon.exe \
-    build/lib/${TARGET}/libwg.dll \
-    windows/${TARGET}/X64-Release/winfw.dll
+    windows/${TARGET}/${WINFW_PLATFORM}-Release/winfw.dll
 '''
 
 [tasks.only-msi]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 cd upvpn-packages/windows
-candle -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn.wixobj -arch x64 upvpn.wsx
-light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out upvpn-x64-${APP_VERSION}.msi upvpn.wixobj
+set -eu
+# an installer for arm64 takes WiX 3.14 or later
+candle -ext WixUtilExtension -dAppVersion=${APP_VERSION} -dTarget=${TARGET} \
+    -dWinfwPlatform=${WINFW_PLATFORM} -out upvpn.wixobj -arch ${WIN_ARCH} upvpn.wsx
+light -ext WixUtilExtension -dAppVersion=${APP_VERSION} -out UpVPN-${WIN_ARCH}-${APP_VERSION}.msi upvpn.wixobj
 '''
 
 [tasks.sign-msi]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu
-./upvpn-packages/windows/sign.sh upvpn-packages/windows/upvpn-x64-${APP_VERSION}.msi
+./upvpn-packages/windows/sign.sh upvpn-packages/windows/UpVPN-${WIN_ARCH}-${APP_VERSION}.msi
 '''
 
 [tasks.msi]
@@ -157,9 +151,12 @@ dependencies = ["windows", "windows-sign", "only-msi", "sign-msi"]
 [tasks.cargo-config]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
-root_dir=$(pwd)
+set -e
+# a path that rustc and link.exe take: C:/... in Git Bash, where pwd alone gives /c/...
+root_dir=$(pwd -W 2>/dev/null || pwd)
 mkdir -p ${root_dir}/.cargo
 cp ${root_dir}/upvpn-packages/cargo-config.toml ${root_dir}/.cargo/config.toml
 sd __REPO_ROOT__ "${root_dir}" ${root_dir}/.cargo/config.toml
@@ -168,8 +165,10 @@ sd __REPO_ROOT__ "${root_dir}" ${root_dir}/.cargo/config.toml
 [tasks.ui]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
+set -e
 cd upvpn-ui
 npm install
 npm run build
@@ -178,21 +177,20 @@ npm run build
 [tasks.volumes-for-build]
 workspace = false
 script = '''
-docker volume rm upvpn-app-builder || true
+docker volume rm upvpn-app-builder-${LINUX_ARCH} || true
 docker volume create upvpn-app-builder-cargo-git
 docker volume create upvpn-app-builder-cargo-registry
-docker volume create upvpn-app-builder-cargo-target
-docker volume create upvpn-app-builder-go
-docker volume create upvpn-app-builder
+docker volume create upvpn-app-builder-cargo-target-${LINUX_ARCH}
+docker volume create upvpn-app-builder-${LINUX_ARCH}
 '''
 
 [tasks.clear-and-copy-source]
 workspace = false
 script = '''
 
-docker run --rm -v ${PWD}:/source \
-    -v upvpn-app-builder:/build \
-    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG} \
+docker run --rm --platform linux/${LINUX_ARCH} -v ${PWD}:/source \
+    -v upvpn-app-builder-${LINUX_ARCH}:/build \
+    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH} \
         cp -r \
         /source/upvpn-assets \
         /source/upvpn-cli \
@@ -207,14 +205,17 @@ docker run --rm -v ${PWD}:/source \
         /source/upvpn-ui \
         /source/Cargo.toml \
         /source/Cargo.lock \
+        /source/rust-toolchain.toml \
         /source/about.toml \
         /source/Makefile.toml \
         /source/.dockerignore \
         /build/
 
-docker run --rm  \
-    -v upvpn-app-builder:/build \
-    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG} chown -R root:root .
+# node modules of the host are of another platform, and the staged binaries may be
+docker run --rm --platform linux/${LINUX_ARCH} \
+    -v upvpn-app-builder-${LINUX_ARCH}:/build \
+    ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH} \
+        sh -c "rm -rf upvpn-ui/node_modules upvpn-ui/dist target && chown -R root:root ."
 '''
 
 [tasks.builder-shell]
@@ -224,25 +225,42 @@ args = [
     "run",
     "--rm",
     "-it",
+    "--platform", "linux/${LINUX_ARCH}",
     "-v", "upvpn-app-builder-cargo-git:/root/.cargo/git",
     "-v", "upvpn-app-builder-cargo-registry:/root/.cargo/registry",
-    "-v", "upvpn-app-builder-cargo-target:/root/.cargo/target",
-    "-v", "upvpn-app-builder-go:/root/go",
-    "-v", "upvpn-app-builder:/build",
-    # To clone github repo using ssh
+    "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
+    "-v", "upvpn-app-builder-${LINUX_ARCH}:/build",
+    # To clone the fork, a private repository, using ssh
     "-v", "${HOME}/.ssh:/root/.ssh",
-    "-e", "CARGO_NET_GIT_FETCH_WITH_CLI=true",
-    "-e", "TARGET=${TARGET}",
-    # tag created by builder task
-    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}",
+    # tag: hash of upvpn-packages/Dockerfile
+    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "bash"
 ]
 dependencies = ["volumes-for-build", "clear-and-copy-source"]
 
 [tasks.linux-packages]
 workspace = false
-# only need to build once for packaging both
-dependencies = ["deb", "rpm-no-build"]
+script_runner = "sh"
+script_extension = "sh"
+script = '''
+#!/usr/bin/env bash
+set -eu
+# deb and rpm for the architecture of this machine, made by the Tauri bundler
+cd upvpn-ui
+npm ci
+npm run tauri -- build --config "{\"version\": \"${APP_VERSION}\"}" ${@}
+target_dir=$(cargo metadata --no-deps --format-version 1 | jq -r .target_directory)
+# The bundler names the files after the name of the package, upvpn, which stays as it is:
+# the files are UpVPN_<version>_<arch>.deb and UpVPN-<version>-<release>.<arch>.rpm
+for package in "${target_dir}"/release/bundle/deb/upvpn_*.deb "${target_dir}"/release/bundle/rpm/upvpn-*.rpm; do
+    [ -f "${package}" ] || continue
+    name=$(basename "${package}")
+    mv -f "${package}" "$(dirname "${package}")/UpVPN${name#upvpn}"
+done
+echo "Output:"
+ls "${target_dir}"/release/bundle/deb/*.deb "${target_dir}"/release/bundle/rpm/*.rpm
+'''
+dependencies = ["oss", "linux-binaries"]
 
 [tasks.build-in-container]
 workspace = false
@@ -251,20 +269,17 @@ args = [
     "run",
     "--rm",
     "-it",
+    "--platform", "linux/${LINUX_ARCH}",
     "-v", "upvpn-app-builder-cargo-git:/root/.cargo/git",
     "-v", "upvpn-app-builder-cargo-registry:/root/.cargo/registry",
-    "-v", "upvpn-app-builder-cargo-target:/root/.cargo/target",
-    "-v", "upvpn-app-builder-go:/root/go",
-    "-v", "upvpn-app-builder:/build",
-    # To clone github repo using ssh
+    "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
+    "-v", "upvpn-app-builder-${LINUX_ARCH}:/build",
+    # To clone the fork, a private repository, using ssh
     "-v", "${HOME}/.ssh:/root/.ssh",
-    "-e", "CARGO_NET_GIT_FETCH_WITH_CLI=true",
-    "-e", "TARGET=${TARGET}",
-    # tag created by builder task
-    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}",
+    # tag: hash of upvpn-packages/Dockerfile
+    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
     "cargo",
     "make",
-    "-e", "TARGET=${TARGET}",
     "linux-packages",
 ]
 dependencies = ["volumes-for-build", "clear-and-copy-source"]
@@ -272,8 +287,7 @@ dependencies = ["volumes-for-build", "clear-and-copy-source"]
 [tasks.output-dir]
 workspace = false
 script = '''
-echo "TARGET: ${TARGET}"
-mkdir -p ${PWD}/dist/${TARGET}
+mkdir -p ${PWD}/dist/linux-${LINUX_ARCH}
 '''
 
 [tasks.linux]
@@ -282,16 +296,44 @@ command = "docker"
 args = [
     "run",
     "--rm",
-    "-it",
-    "-v", "upvpn-app-builder-cargo-target:/root/.cargo/target",
+    "--platform", "linux/${LINUX_ARCH}",
+    "-v", "upvpn-app-builder-cargo-target-${LINUX_ARCH}:/root/.cargo/target",
     "-v", "${PWD}/dist:/dist",
-    # tag created by builder task
-    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}",
-    "cp", "-r",
-    "/root/.cargo/target/${TARGET}/debian", "/root/.cargo/target/${TARGET}/generate-rpm",
-    "/dist/${TARGET}",
+    # tag: hash of upvpn-packages/Dockerfile
+    "ghcr.io/upvpn/upvpn-app-builder:${BUILDER_TAG}-${LINUX_ARCH}",
+    "sh", "-c",
+    "cp /root/.cargo/target/release/bundle/deb/*.deb /root/.cargo/target/release/bundle/rpm/*.rpm /dist/linux-${LINUX_ARCH}/",
 ]
 dependencies = ["output-dir", "build-in-container"]
+
+# Signs installers for the updater of the app, as the last thing that is done to them: see
+# upvpn-packages/sign-update.sh and Build.md
+#   cargo make sign-update dist/linux-amd64/*.deb dist/linux-amd64/*.rpm
+[tasks.sign-update]
+workspace = false
+script_runner = "sh"
+script_extension = "sh"
+script = '''
+#!/usr/bin/env bash
+set -eu
+./upvpn-packages/sign-update.sh "${APP_VERSION}" "${@}"
+'''
+
+# Writes the manifest of an update to dist/latest.json, from the signed installers of all
+# platforms in one directory and the address they are served under: see
+# upvpn-packages/update-manifest.sh
+#   cargo make update-manifest dist/release https://downloads.example.com/1.5.0
+[tasks.update-manifest]
+workspace = false
+script_runner = "sh"
+script_extension = "sh"
+script = '''
+#!/usr/bin/env bash
+set -eu
+mkdir -p dist
+./upvpn-packages/update-manifest.sh "${APP_VERSION}" "${@}" > dist/latest.json
+echo "Output: dist/latest.json"
+'''
 
 [tasks.icon]
 workspace = false
@@ -303,6 +345,7 @@ cargo tauri icon -o ../upvpn-assets/icons  ../upvpn-assets/app-icon.png
 [tasks.oss]
 workspace = false
 script_runner = "sh"
+script_extension = "sh"
 script = '''
 #!/usr/bin/env bash
 set -eu

@@ -7,7 +7,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
-use upvpn_server::rest::ServerRestApiNoAuth;
+use upvpn_server::ServerApiNoAuth;
 use upvpn_types::rest::ExchangeTokenRequest;
 use url::Url;
 
@@ -38,7 +38,7 @@ impl std::fmt::Display for GoogleAuthError {
 
 fn generate_pkce() -> (String, String) {
     let mut verifier_bytes = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut verifier_bytes);
+    rand::rng().fill_bytes(&mut verifier_bytes);
     let code_verifier = URL_SAFE_NO_PAD.encode(verifier_bytes);
 
     let mut hasher = Sha256::new();
@@ -50,7 +50,7 @@ fn generate_pkce() -> (String, String) {
 
 fn generate_state() -> String {
     let mut state_bytes = [0u8; 16];
-    rand::thread_rng().fill_bytes(&mut state_bytes);
+    rand::rng().fill_bytes(&mut state_bytes);
     URL_SAFE_NO_PAD.encode(state_bytes)
 }
 
@@ -206,7 +206,7 @@ async fn exchange_code(
         code_verifier: code_verifier.to_string(),
     };
 
-    let response = ServerRestApiNoAuth::new()
+    let response = ServerApiNoAuth::new()
         .exchange_token(&request)
         .await
         .map_err(|e| GoogleAuthError::TokenExchangeError(e.to_string()))?;

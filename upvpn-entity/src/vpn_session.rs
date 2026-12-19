@@ -19,6 +19,7 @@ pub struct Model {
     pub server_ipv4_endpoint: Option<String>,
     pub server_private_ipv4: Option<String>,
     pub server_public_key: Option<String>,
+    pub server_preshared_key: Option<String>,
     pub requested_at: String,
     pub mark_for_deletion: bool,
 }

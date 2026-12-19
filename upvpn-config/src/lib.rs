@@ -25,7 +25,16 @@ static CONFIG: OnceCell<Config> = OnceCell::new();
 static CONFIG_DIR: OnceCell<PathBuf> = OnceCell::new();
 static LOG_DIR: OnceCell<PathBuf> = OnceCell::new();
 static SOCKET_PATH: OnceCell<PathBuf> = OnceCell::new();
-const CONFIG_FILENAME: &str = "upvpn.conf.toml";
+pub const CONFIG_FILENAME: &str = "upvpn.conf.toml";
+pub const DB_FILENAME: &str = "upvpn.db";
+
+/// The connection string of the database in `db_dir`.
+///
+/// There is no `//` after the scheme: what follows it is read as a host and a port by the
+/// `url` crate, which sea-orm validates the string with, and `C:\ProgramData\..` is not one.
+pub fn db_url_in(db_dir: &std::path::Path) -> String {
+    format!("sqlite:{}/{}?mode=rwc", db_dir.display(), DB_FILENAME)
+}
 
 pub fn config() -> &'static Config {
     #[cfg(windows)]
@@ -70,10 +79,13 @@ pub fn config() -> &'static Config {
 pub struct Config {
     config_dir: PathBuf,
     log_dir: PathBuf,
-    // todo: non string types for grpc and rest api?
-    grpc_api_host_port: String,
+    /// base url of the server's REST API
     rest_api_host_port: String,
     socket_path: PathBuf,
+    /// Unix: name of a group whose members, and root, are the only users that can use the
+    /// control socket of the daemon. Without it every user of the machine that is not a
+    /// system account can.
+    control_socket_group: Option<String>,
     daemon_log_filename: String,
     allowed_endpoint_ipv4: IpAddr,
     license_file_path: Option<PathBuf>,
@@ -85,12 +97,14 @@ impl Default for Config {
         Self {
             config_dir: CONFIG_DIR.get().unwrap().into(),
             log_dir: LOG_DIR.get().unwrap().into(),
-            grpc_api_host_port: "grpcs://api.upvpn.app:44444".into(),
             rest_api_host_port: "https://upvpn.app".into(),
             socket_path: SOCKET_PATH.get().unwrap().into(),
+            control_socket_group: None,
             daemon_log_filename: "upvpn-daemon.log".into(),
-            // IP of api.upvpn.app
-            allowed_endpoint_ipv4: IpAddr::V4(Ipv4Addr::new(168, 220, 80, 137)),
+            // The API is let through the firewall at the address its host resolves to, which
+            // the daemon saves; this one is used only until the host is resolved for the
+            // first time.
+            allowed_endpoint_ipv4: IpAddr::V4(Ipv4Addr::new(213, 188, 207, 130)),
             license_file_path: None,
             google_client_id: Some(
                 "829217973088-2ctli5t6skoehr97l9jnh9qg4bndmsh2.apps.googleusercontent.com".into(),
@@ -100,16 +114,16 @@ impl Default for Config {
 }
 
 impl Config {
+    pub fn config_dir(&self) -> &Path {
+        self.config_dir.as_path()
+    }
+
     pub fn db_dir(&self) -> PathBuf {
         self.config_dir.join("db")
     }
 
     pub fn db_url(&self) -> String {
-        format!("sqlite://{}/upvpn.db?mode=rwc", self.db_dir().display())
-    }
-
-    pub fn grpc_api_host_port(&self) -> &str {
-        &self.grpc_api_host_port
+        db_url_in(&self.db_dir())
     }
 
     pub fn rest_api_host_port(&self) -> &str {
@@ -140,6 +154,10 @@ impl Config {
         return &self.socket_path;
     }
 
+    pub fn control_socket_group(&self) -> Option<&str> {
+        self.control_socket_group.as_deref()
+    }
+
     pub fn version(&self) -> &'static str {
         env!("UPVPN_VERSION")
     }
@@ -152,7 +170,7 @@ impl Config {
         return PathBuf::from_str("/opt/upvpn/upvpn-oss-licenses.html").unwrap();
         #[cfg(target_os = "macos")]
         return PathBuf::from_str(
-            "/Applications/upvpn.app/Contents/Resources/upvpn-oss-licenses.html",
+            "/Applications/UpVPN Desktop.app/Contents/Resources/upvpn-oss-licenses.html",
         )
         .unwrap();
         #[cfg(target_os = "windows")]
@@ -167,7 +185,7 @@ impl Config {
         #[cfg(target_os = "linux")]
         return "/usr/share/icons/hicolor/32x32/apps/upvpn.png";
         #[cfg(target_os = "macos")]
-        return "/Applications/upvpn.app/Contents/Resources/icon.icns";
+        return "/Applications/UpVPN Desktop.app/Contents/Resources/icon.icns";
         #[cfg(target_os = "windows")]
         return "";
     }

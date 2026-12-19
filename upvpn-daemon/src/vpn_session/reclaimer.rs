@@ -67,22 +67,16 @@ impl Reclaimer {
                             tracing::info!("Reclaimed: {session}");
                             let _ = self.session_storage.delete(session.request_id).await;
                         }
-                        Err(e) => {
-                            match e {
-                            crate::vpn_session::handler::VpnSessionError::VpnSessionServiceDown
-                            | crate::vpn_session::handler::VpnSessionError::Connection(_) => {
-                                // no-op reclaimer would re-run again
-                            }
-                            crate::vpn_session::handler::VpnSessionError::Server(status) => {
-                                // did the best we can, delete it from local storage
-                                // this could happen when device is signed out in middle of reclaiming
-                                // signing out ends all sessions on server so its good to delete locally.
-                                tracing::info!(
-                                    "Did best to reclaim session: {session}; server status: {status}"
-                                );
-                                let _ = self.session_storage.delete(session.request_id).await;
-                            }
-                        }
+                        // no answer: it stays, to be reclaimed in the next run
+                        Err(err) if err.is_unanswered() => {}
+                        Err(err) => {
+                            // did the best we can, delete it from local storage
+                            // this could happen when device is signed out in middle of reclaiming
+                            // signing out ends all sessions on server so its good to delete locally.
+                            tracing::info!(
+                                "Did best to reclaim session: {session}; server answered: {err}"
+                            );
+                            let _ = self.session_storage.delete(session.request_id).await;
                         }
                     }
                 }

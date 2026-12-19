@@ -1,6 +1,7 @@
-import { ReactNode, createContext, useState } from "react";
+import { ReactNode, createContext, useRef, useState } from "react";
 import { UiError, Location } from "../lib/types";
 import { invoke } from "@tauri-apps/api/core";
+import { error as logError } from "@tauri-apps/plugin-log";
 import { handleError } from "../lib/util";
 import { useNavigate } from "react-router-dom";
 
@@ -10,9 +11,10 @@ export interface LocationContextInterface {
   loadingRecent: boolean;
   recentLocations: Location[];
   selected?: Location;
-  getLocations: () => void;
+  // quiet: a refresh nobody asked for, whose failure is not shown
+  getLocations: (quiet?: boolean) => void;
   getRecentLocations: () => void;
-  setLocation: (location: Location) => void;
+  setLocation: (location: Location | undefined) => void;
 }
 
 const LocationContext = createContext<LocationContextInterface | undefined>(
@@ -24,19 +26,32 @@ export const LocationProvider = ({ children }: { children: ReactNode }) => {
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [locations, setLocations] = useState([] as Location[]);
   const [selected, setSelected] = useState<Location | undefined>(undefined);
+  const latestRequest = useRef(0);
 
   const [loadingRecent, setLoadingRecent] = useState(false);
   const [recentLocations, setRecentLocations] = useState([] as Location[]);
 
-  const getLocations = () => {
+  const getLocations = (quiet: boolean = false) => {
+    const request = ++latestRequest.current;
     setLoadingLocations(true);
     const fetchLocations = async () => {
       try {
         const locations = (await invoke("locations")) as Location[];
+        if (request !== latestRequest.current) {
+          return;
+        }
         setLocations(locations);
       } catch (e) {
+        if (request !== latestRequest.current) {
+          return;
+        }
+        // the locations received before, if any, remain
         const error = e as UiError;
-        handleError(error, navigate);
+        if (quiet) {
+          logError(`failed to refresh locations: ${JSON.stringify(error)}`);
+        } else {
+          handleError(error, navigate);
+        }
       }
       setLoadingLocations(false);
     };
@@ -60,7 +75,7 @@ export const LocationProvider = ({ children }: { children: ReactNode }) => {
     fetchLocations();
   };
 
-  const setLocation = (location: Location) => {
+  const setLocation = (location: Location | undefined) => {
     setSelected(location);
   };
 

@@ -11,14 +11,18 @@ mod google_auth;
 mod state;
 mod system_tray;
 
-use commands::account::{account_info, checkout, user_plan};
+use commands::account::{
+    account_info, checkout, dedicated_server_catalog, dedicated_server_checkout, dedicated_servers,
+    user_plan,
+};
 use commands::auth::{cancel_google_sign_in, google_sign_in, is_signed_in, sign_in, sign_out};
 use commands::daemon_online::is_daemon_online;
 use commands::desktop_notification::send_desktop_notification;
 use commands::file_ops::{open_license, open_log_file};
 use commands::location::{locations, recent_locations};
 use commands::notification::{ack_notification, notifications};
-use commands::version::{current_app_version, update_available};
+use commands::update::{check_update, download_update, install_update, PendingUpdate};
+use commands::version::current_app_version;
 use commands::vpn_session::{connect, disconnect, get_vpn_status};
 use log::LevelFilter;
 use state::AppState;
@@ -37,7 +41,10 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        // none of its commands is allowed to the UI (capabilities): see commands/update.rs
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
+        .manage(PendingUpdate::default())
         .invoke_handler(tauri::generate_handler![
             is_daemon_online,
             is_signed_in,
@@ -53,13 +60,18 @@ fn main() {
             notifications,
             ack_notification,
             current_app_version,
-            update_available,
+            check_update,
+            download_update,
+            install_update,
             send_desktop_notification,
             open_license,
             open_log_file,
             account_info,
             user_plan,
             checkout,
+            dedicated_servers,
+            dedicated_server_catalog,
+            dedicated_server_checkout,
         ])
         .plugin(
             tauri_plugin_log::Builder::default()
@@ -79,6 +91,28 @@ fn main() {
             #[cfg(target_os = "macos")]
             {
                 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+                // The window is made here and not from the config ("create": false),
+                // as where the traffic lights sit depends on the version of macOS:
+                // the y given is added to the height of the title bar, it is not the
+                // centre of the buttons, and the buttons of macOS 26 are of another
+                // size. The y of the config is for macOS 26 and later. A macOS 26
+                // that answers as 16 for compatibility is covered by the comparison.
+                let window_config = &app.config().app.windows[0];
+                let mut window_builder =
+                    tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?;
+                let before_macos_26 = matches!(
+                    tauri_plugin_os::version(),
+                    tauri_plugin_os::Version::Semantic(major, _, _) if major < 16
+                );
+                if before_macos_26 {
+                    if let Some(position) = &window_config.traffic_light_position {
+                        window_builder = window_builder.traffic_light_position(
+                            tauri::LogicalPosition::new(position.x, position.y - 4.0),
+                        );
+                    }
+                }
+                window_builder.build()?;
 
                 let quit_item =
                     MenuItem::with_id(app, "macos_quit", "Quit", true, Some("CmdOrCtrl+Q"))?;
@@ -125,17 +159,6 @@ fn main() {
                         let _ = window.minimize();
                     } else {
                         toggle_window_visibility(app_handle);
-                    }
-                }
-                tauri::WindowEvent::Focused(true) => {
-                    // On Linux, window decorations (minimize/close buttons) stop responding after hide() + show().
-                    #[cfg(target_os = "linux")]
-                    {
-                        // close and minimize buttons stop working after hide() + show()
-                        // https://github.com/tauri-apps/tauri/issues/13440
-                        // WORKAROUND: toggle resizable property
-                        let _ = window.set_resizable(true);
-                        let _ = window.set_resizable(false);
                     }
                 }
                 _ => {}

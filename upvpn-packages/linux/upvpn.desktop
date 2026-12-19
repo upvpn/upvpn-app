@@ -1,9 +1,10 @@
 [Desktop Entry]
 Name=UpVPN
 Comment=A Modern Serverless VPN
-Exec=/opt/upvpn/upvpn
+Exec={{exec}}
+Icon={{icon}}
+StartupWMClass={{exec}}
 Terminal=false
 Type=Application
 Categories=Network;Security;
-Icon=upvpn
 SingleMainWindow=true

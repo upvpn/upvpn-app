@@ -1,41 +1,43 @@
-import React from "react";
-import City from "./City";
 import { Location } from "../lib/types";
-import LogoIcon from "./LogoIcon";
+import LocationRow from "./LocationRow";
+import Logo from "./ui/Logo";
 
 type Props = {
   locations: Location[];
   disabled: boolean;
 };
 
+// the locations connected to last, to pick one again without looking for it
 const RecentLocations = ({ locations, disabled }: Props) => {
   if (locations.length == 0) {
     return (
-      <div className="card bg-base-300 h-full min-h-40">
-        <div className="flex flex-col h-full w-full items-center justify-center">
-          <LogoIcon />
-        </div>
-      </div>
+      <section className="flex h-full min-h-[120px] flex-col items-center justify-center gap-5 rounded-card bg-group p-4">
+        <Logo size={56} glow />
+        <p className="text-center text-xs text-fg-3">
+          Locations you connect to are listed here
+        </p>
+      </section>
     );
   }
 
-  const cities = locations.map((location) => {
-    return (
-      <li key={location.code}>
-        <City location={location} key={location.code} enabled={!disabled} />
-      </li>
-    );
-  });
-
   return (
-    <div className="card bg-base-300 h-full min-h-40 overflow-y-auto">
-      <ul className="menu my-2 p-2 rounded-box">
-        <li className="menu-title">
-          <div>Recent Locations</div>
-        </li>
-        {cities}
-      </ul>
-    </div>
+    <section className="flex h-full min-h-[120px] flex-col overflow-hidden rounded-card bg-group">
+      <h2 className="shrink-0 border-b border-line px-4 pb-2 pt-3 text-xs font-semibold text-fg-2">
+        Recent Locations
+      </h2>
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2"
+        role="listbox"
+      >
+        {locations.map((location) => (
+          <LocationRow
+            key={location.code}
+            location={location}
+            enabled={!disabled}
+          />
+        ))}
+      </div>
+    </section>
   );
 };
 

@@ -1,138 +1,112 @@
 # Copyright (C) 2023 upvpn LLC, GPL-3.0
 # Copyright (C) 2022 Mullvad VPN AB, GPL-3.0
 
-# To build the image (executed from the repository root):
-# podman build -f building/Dockerfile . -t upvpn-app-build
+# The image the Linux packages (deb, rpm) are built in.
 #
-# To run the image and build the app you need to mount the app's source directory into the
-# container. You also probably want to mount in a directory for CARGO_HOME, so each container
-# does not need to start from scratch with cloning the crates.io index, download all
-# dependencies and building everything.
+# It builds for the architecture it runs on: an amd64 image makes amd64 packages and an arm64
+# image makes arm64 packages. There is no cross-compiling of the app, because the Tauri bundler
+# packages for the host and WebKitGTK cannot be installed for two architectures side by side.
 #
-# podman run --rm \
-#     -v /path/to/container_cache/target:/root/.cargo/target:Z \
-#     -v /path/to/container_cache/registry:/root/.cargo/registry:Z \
-#     -v .:/build:Z \
-#     upvpn-app-build cargo make ...
+# To build the image, from the root of the repository:
+#   docker build -f upvpn-packages/Dockerfile --platform linux/amd64 -t upvpn-app-builder .
+#   docker build -f upvpn-packages/Dockerfile --platform linux/arm64 -t upvpn-app-builder .
 #
-# And add -e TARGETS="aarch64-unknown-linux-gnu" to build for ARM64
-
-# === Stage 1: arm64 WebKit sysroot ===
-# libwebkit2gtk-4.1-dev and its :arm64 variant conflict in Debian 12 multi-arch (they cannot
-# be co-installed). Work around by installing webkit natively on arm64 and copying the
-# compiled libraries into the final amd64 image.
-FROM --platform=linux/arm64 debian@sha256:98f4b71de414932439ac6ac690d7060df1f27161073c5036a7553723881bffbe AS arm64-webkit-sysroot
-
-RUN apt-get update -y && apt-get install -y --no-install-recommends \
-    libwebkit2gtk-4.1-dev \
-    libjavascriptcoregtk-4.1-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# === Stage 2: main builder image (amd64) ===
-# Debian 12 (bookworm-slim) - provides GLib >= 2.70 and libwebkit2gtk-4.1 required by Tauri v2
+# The base is Debian 12 and must stay the oldest distribution the packages are to run on: a
+# binary linked against a newer glibc does not start on an older one
+# (https://tauri.app/distribute/debian/#limitations). Debian 12 is also the oldest with
+# WebKitGTK 4.1, which Tauri 2 needs.
 FROM debian@sha256:98f4b71de414932439ac6ac690d7060df1f27161073c5036a7553723881bffbe
 
 LABEL org.opencontainers.image.source=https://github.com/upvpn/upvpn-app
 LABEL org.opencontainers.image.description="upvpn app Linux build container"
 LABEL org.opencontainers.image.licenses=GPL-3.0
 
-# === Define toolchain versions and paths ===
+# set by docker to the architecture of the image: amd64 or arm64
+ARG TARGETARCH
 
 ENV CARGO_TARGET_DIR=/root/.cargo/target
 
-ENV GOLANG_VERSION=1.18.5 \
-    GOLANG_HASH=9e5de37f9c49942c601b191ac5fba404b868bfc21d446d6960acc12283d6e5f2
-
-# === Install/set up the image ===
-
-RUN dpkg --add-architecture arm64 && apt-get update -y && apt-get install -y \
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+    ca-certificates \
     git \
+    openssh-client \
     curl \
-    gcc gcc-aarch64-linux-gnu \
-    libdbus-1-dev libdbus-1-dev:arm64 \
+    jq \
+    make \
+    gcc g++ \
+    pkg-config \
+    file \
+    xz-utils \
+    zip unzip \
+    # aws-lc (TLS of the API client)
+    cmake \
+    # the bundler makes the rpm itself, rpm is here to inspect what it made
     rpm \
-    protobuf-compiler \
-    # Tauri / TLS / GTK
+    # daemon: firewall (nftables) and DNS (dbus)
+    libdbus-1-dev \
+    libmnl-dev \
+    libnftnl-dev \
+    # protobuf of the daemon's controller
+    protobuf-compiler libprotobuf-dev \
+    # Tauri
     libgtk-3-dev \
-    libssl-dev \
     libsoup-3.0-dev \
     libjavascriptcoregtk-4.1-dev \
     libwebkit2gtk-4.1-dev \
-    libnftnl-dev \
-    zip \
-    libmnl-dev \
-    libssl-dev:arm64 \
-    libgtk-3-dev:arm64 \
-    # For cross-compiling/linting towards Windows
-    gcc-mingw-w64-x86-64 \
+    libayatana-appindicator3-dev \
+    librsvg2-dev \
+    libssl-dev \
+    libxdo-dev \
+    xdg-utils \
+    # for linting the Windows code of the daemon: cargo check --target x86_64-pc-windows-gnu
+    gcc-mingw-w64-x86-64 nasm \
     && rm -rf /var/lib/apt/lists/*
 
-# arm64 webkit libs cannot be co-installed with the amd64 variant (Debian 12 multi-arch
-# conflict). Copy them from the arm64-webkit-sysroot stage instead.
-COPY --from=arm64-webkit-sysroot /usr/lib/aarch64-linux-gnu/ /usr/lib/aarch64-linux-gnu/
-
-RUN curl -Lo protoc-3.19.1-linux-x86_64.zip \
-    https://github.com/protocolbuffers/protobuf/releases/download/v3.19.1/protoc-3.19.1-linux-x86_64.zip  && \
-    unzip protoc-3.19.1-linux-x86_64.zip -d /tmp && \
-    mv /tmp/bin/protoc /usr/bin/protoc && \
-    rm protoc-3.19.1-linux-x86_64.zip
+# Update ssh client which supports post-quantum mlkem768x25519-sha256
+RUN echo 'deb http://deb.debian.org/debian bookworm-backports main' \
+        > /etc/apt/sources.list.d/backports.list && \
+    apt-get update -y && \
+    apt-get install -y --no-install-recommends -t bookworm-backports openssh-client && \
+    rm -rf /var/lib/apt/lists/*
 
 # === Rust ===
 
-# Install latest stable Rust toolchain for both x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu,
-# plus x86_64-pc-windows-gnu for Windows cross-compilation/linting
+# The version in rust-toolchain.toml, which is the one the mullvadvpn-app fork builds with
+ARG RUST_VERSION=1.97.1
+
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     sh -s -- -y \
-    --default-toolchain 1.88 \
+    --default-toolchain ${RUST_VERSION} \
     --profile minimal \
     --component clippy \
-    --target aarch64-unknown-linux-gnu \
     --target x86_64-pc-windows-gnu
 
 ENV PATH=/root/.cargo/bin:$PATH
-ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="aarch64-linux-gnu-gcc" \
-    PKG_CONFIG_SYSROOT_DIR_aarch64_unknown_linux_gnu=/usr/lib/aarch64-linux-gnu
 
-# === Install cargo tools ===
-RUN cargo install cargo-make && \
-    cargo install cargo-deb && \
-    cargo install sd && \
-    cargo install ripgrep && \
-    cargo install cargo-about && \
-    cargo install cargo-generate-rpm && \
-    mv /root/.cargo/bin/cargo-make /usr/local/bin && \
-    mv /root/.cargo/bin/cargo-deb /usr/local/bin && \
-    mv /root/.cargo/bin/cargo-generate-rpm /usr/local/bin && \
-    mv /root/.cargo/bin/sd /usr/local/bin && \
-    mv /root/.cargo/bin/rg /usr/local/bin && \
-    mv /root/.cargo/bin/cargo-about /usr/local/bin && \
-    rm -rf /root/.cargo/git && \
-    rm -rf /root/.cargo/registry && \
-    rm -rf /root/.cargo/target
+# === Cargo tools ===
 
-# === Volta for npm + node ===
+RUN cargo install --locked cargo-make sd ripgrep && \
+    cargo install --locked cargo-about --features cli && \
+    mv /root/.cargo/bin/cargo-make /root/.cargo/bin/sd /root/.cargo/bin/rg \
+       /root/.cargo/bin/cargo-about /usr/local/bin && \
+    rm -rf /root/.cargo/git /root/.cargo/registry /root/.cargo/target
 
-ENV PATH=/root/.volta/bin:$PATH
-ENV NODE_VERSION=20.18.0
-ENV NPM_VERSION=10.8.2
+# === Node ===
 
-RUN curl https://get.volta.sh | bash && \
-    volta install node@${NODE_VERSION} && \
-    volta install npm@${NPM_VERSION} && \
+ARG NODE_VERSION=26.15.0
+
+RUN case "${TARGETARCH}" in \
+        amd64) node_arch=x64 ;; \
+        arm64) node_arch=arm64 ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}"; exit 1 ;; \
+    esac && \
+    curl --proto '=https' --tlsv1.2 -sSfL \
+        "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" | \
+    tar -xJ -C /usr/local --strip-components=1 && \
+    node --version && npm --version && \
     npm config set update-notifier false
 
-# === Golang ===
-
-# Install golang
-# Checksum from: https://go.dev/dl/
-RUN curl -Lo go.tgz https://go.dev/dl/go${GOLANG_VERSION}.linux-amd64.tar.gz && \
-    echo "${GOLANG_HASH} go.tgz" | sha256sum -c - && \
-    tar -C /usr/local -xzf go.tgz && \
-    rm go.tgz
-ENV PATH=/usr/local/go/bin:$PATH
-
-
-# === Git configuration ===
-RUN git config --global url."https://github.com/openssl/openssl.git".insteadOf "git://git.openssl.org/openssl.git"
+# crates taken from a git repository are fetched with git, which uses the ssh keys mounted in
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 
 WORKDIR /build

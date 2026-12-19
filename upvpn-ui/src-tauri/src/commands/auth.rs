@@ -54,7 +54,7 @@ pub async fn is_signed_in(
         .await
         .map_err(|_| Error::DaemonIsOffline)?;
 
-    let is_authenticated = client.is_authenticated(()).await.map(|r| r.into_inner())?;
+    let is_authenticated = client.is_authenticated(()).await.map(|r| r.into_inner().value)?;
 
     {
         // start event forwarder if needed

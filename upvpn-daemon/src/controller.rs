@@ -130,12 +130,15 @@ impl ControllerService for ControllerServiceImpl {
     }
 
     /// Account
-    async fn is_authenticated(&self, _req: Request<()>) -> ServiceResult<bool> {
+    async fn is_authenticated(
+        &self,
+        _req: Request<()>,
+    ) -> ServiceResult<upvpn_controller::proto::Authenticated> {
         let (tx, rx) = oneshot::channel();
         self.send_command_to_daemon(DaemonCommand::IsAuthenticated(tx))?;
         self.wait_for_result(rx)
             .await?
-            .map(Response::new)
+            .map(|value| Response::new(upvpn_controller::proto::Authenticated { value }))
             .map_err(map_daemon_error)
     }
 
@@ -241,17 +244,6 @@ impl ControllerService for ControllerServiceImpl {
             .map_err(map_daemon_error)
     }
 
-    // Versions and Updates
-    async fn latest_app_version(&self, _: Request<()>) -> ServiceResult<String> {
-        let (tx, rx) = oneshot::channel();
-        self.send_command_to_daemon(DaemonCommand::LatestAppVersion(tx))?;
-
-        self.wait_for_result(rx)
-            .await?
-            .map(Response::new)
-            .map_err(map_daemon_error)
-    }
-
     /// Event stream
     async fn watch_events(&self, _: Request<()>) -> ServiceResult<Self::WatchEventsStream> {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -283,6 +275,32 @@ pub const SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER: &str =
 pub const VPN_SESSION_SERVICE_UNAVAILABLE: &str =
     "daemon is partially up: vpn session service unavailable";
 
+/// The app signs the device out when it is told this
+pub const UNAUTHENTICATED_PLEASE_SIGN_IN_AGAIN: &str = "Unauthenticated. Please sign in again.";
+
+/// The server's answer as the status the apps get: the code tells them what to do (sign in
+/// again when unauthenticated), the message is shown to the user.
+fn map_rest_error(error: upvpn_server::RestError) -> Status {
+    match error {
+        upvpn_server::RestError::Http(_) => {
+            Status::unavailable(SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER)
+        }
+        upvpn_server::RestError::Api { status, error } => {
+            let message = error.message;
+            match status {
+                400 | 422 => Status::invalid_argument(message),
+                401 => Status::unauthenticated(message),
+                403 => Status::permission_denied(message),
+                404 => Status::not_found(message),
+                409 | 412 => Status::failed_precondition(message),
+                429 => Status::resource_exhausted(message),
+                500..=599 => Status::unavailable(SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER),
+                _ => Status::unknown(message),
+            }
+        }
+    }
+}
+
 fn map_daemon_error(error: DaemonError) -> Status {
     tracing::error!("{:?}", error);
     match error {
@@ -297,26 +315,17 @@ fn map_daemon_error(error: DaemonError) -> Status {
             crate::device::DeviceError::DeviceServiceUnavailable => {
                 Status::internal("daemon is partially up: device service unavailable")
             }
-            crate::device::DeviceError::Server(status) => status,
-            crate::device::DeviceError::Connection(_) => {
-                Status::unavailable(SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER)
-            }
+            crate::device::DeviceError::Api(error) => map_rest_error(error),
             crate::device::DeviceError::DbErr(db_err) => map_db_error(db_err),
             crate::device::DeviceError::InitError(_) => {
                 Status::internal("failed to initialize device")
-            }
-            crate::device::DeviceError::SsoRestError(msg) => {
-                Status::unavailable(format!("SSO sign-in failed: {msg}"))
             }
         },
         DaemonError::VpnSessionError(vpn_session_error) => match vpn_session_error {
             crate::vpn_session::handler::VpnSessionError::VpnSessionServiceDown => {
                 Status::internal(VPN_SESSION_SERVICE_UNAVAILABLE)
             }
-            crate::vpn_session::handler::VpnSessionError::Connection(_) => {
-                Status::unavailable(SERVER_UNAVAILABLE_PLEASE_TRY_AGAIN_LATER)
-            }
-            crate::vpn_session::handler::VpnSessionError::Server(status) => status,
+            crate::vpn_session::handler::VpnSessionError::Api(error) => map_rest_error(error),
         },
     }
 }

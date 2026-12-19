@@ -1,21 +1,38 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "react-hot-toast";
-import { MdRefresh, MdStar } from "react-icons/md";
-import Layout from "../components/Layout";
-import Navbar from "../components/Navbar";
-import Spinner from "../components/Spinner";
+import { RefreshCw } from "lucide-react";
+import { DateTime } from "luxon";
+import Sheet, { SheetButton } from "../components/ui/Sheet";
+import Spinner from "../components/ui/Spinner";
 import { PurchasePlan, UiError, UserPlan } from "../lib/types";
-import { handleEnterKey, handleError } from "../lib/util";
+import { error as logError } from "@tauri-apps/plugin-log";
+import { handleError, isUnauthenticated } from "../lib/util";
 
 // same fixed plans as Android and iOS apps
-const PREPAID_AMOUNTS_CENTS = [499, 999, 1499, 2499];
+const PREPAID_AMOUNTS_CENTS = [499, 999, 1499, 2500];
+// paying this much adds more than it to the balance
+const BONUS_AMOUNT_CENTS = 2500;
+const BONUS_CENTS = 500;
 const YEARLY_PRICE_CENTS = 3999;
 
 const dollars = (cents: number): string => {
   const sign = cents < 0 ? "-" : "";
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
+};
+
+// the daemon or the server refused the token: handled by signing out
+const isSignedOut = (error: UiError): boolean =>
+  isUnauthenticated(error) || (error.type === "Rest" && error.status === 401);
+
+// a refresh asked for is shown for at least this long: an answer which comes
+// at once would otherwise look like nothing happened
+const REFRESH_SHOWN_MS = 600;
+
+// $25 and not $25.00
+const wholeDollars = (cents: number): string => {
+  return cents % 100 === 0 ? `$${cents / 100}` : dollars(cents);
 };
 
 const isSamePlan = (a: PurchasePlan | undefined, b: PurchasePlan): boolean => {
@@ -30,6 +47,7 @@ const isSamePlan = (a: PurchasePlan | undefined, b: PurchasePlan): boolean => {
 
 type PriceCapsuleProps = {
   price: string;
+  badge?: string;
   isSelected: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -37,22 +55,32 @@ type PriceCapsuleProps = {
 
 const PriceCapsule = ({
   price,
+  badge,
   isSelected,
   disabled,
   onClick,
 }: PriceCapsuleProps) => {
   return (
-    <button
-      className={`btn btn-sm rounded-full font-semibold text-info bg-base-100 hover:bg-base-100 ${
-        isSelected
-          ? "border-2 border-info hover:border-info"
-          : "border-2 border-transparent hover:border-transparent"
-      }`}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {price}
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        className={`tabular h-9 w-full whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50 ${
+          isSelected
+            ? "bg-accent text-white"
+            : "bg-accent-soft text-accent hover:bg-[var(--field-hover)]"
+        }`}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {price}
+      </button>
+      {badge !== undefined && (
+        <span className="pointer-events-none absolute -right-1 -top-2 whitespace-nowrap rounded-full bg-ok px-1.5 text-[10px] font-bold leading-4 text-white">
+          {badge}
+        </span>
+      )}
+    </div>
   );
 };
 
@@ -61,37 +89,53 @@ type CurrentPlanProps = {
 };
 
 const CurrentPlan = ({ userPlan }: CurrentPlanProps) => {
+  const yearly =
+    userPlan.type === "AnnualSubscription" ? userPlan.content : undefined;
+  const startedAt = yearly?.startedAt
+    ? DateTime.fromISO(yearly.startedAt)
+    : undefined;
+
   return (
     <div>
-      <div className="text-xs font-semibold text-base-content/50 uppercase tracking-wider px-4 pb-1">
-        Current Plan
-      </div>
-      <div className="card bg-base-200 border border-base-300 shadow-sm rounded-box">
-        <div className="card-body px-4 py-3">
-          {userPlan.type === "PayAsYouGo" && (
-            <div className="flex flex-row justify-between">
-              <span>Pay as you go</span>
-              <span>Balance {dollars(userPlan.content.balance)}</span>
-            </div>
-          )}
-          {userPlan.type !== "PayAsYouGo" && (
-            <div className="flex flex-col gap-2">
+      <h3 className="section-title">Current Plan</h3>
+      <div className="group">
+        {userPlan.type === "PayAsYouGo" && (
+          <div className="group-row">
+            <span>Pay as you go</span>
+            <span className="tabular text-fg-2">
+              Balance {dollars(userPlan.content.balance)}
+            </span>
+          </div>
+        )}
+        {userPlan.type !== "PayAsYouGo" && (
+          <>
+            <div className="group-row">
               <span>Yearly</span>
-              <div className="divider my-0"></div>
-              <div className="flex flex-row items-center gap-3 text-info">
-                <MdStar size="1.5em" />
-                <span className="text-base-content">
-                  You're on the best plan
+              {startedAt !== undefined && startedAt.isValid && (
+                <span className="text-fg-2">
+                  Since {startedAt.toLocaleString(DateTime.DATE_MED)}
                 </span>
-              </div>
+              )}
             </div>
-          )}
-        </div>
+            <div className="group-row">
+              <span className="flex flex-col">
+                <span>Pay as you go</span>
+                <span className="text-xs text-fg-2">
+                  Used for premium locations
+                </span>
+              </span>
+              <span className="tabular text-fg-2">
+                Balance {dollars(yearly?.balance ?? 0)}
+              </span>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 };
 
+// the plan of the user, and what can be bought: opens as a sheet
 function Plan() {
   const navigate = useNavigate();
   const [userPlan, setUserPlan] = useState<UserPlan | undefined>(undefined);
@@ -99,20 +143,52 @@ function Plan() {
   const [errored, setErrored] = useState(false);
   const [selected, setSelected] = useState<PurchasePlan | undefined>(undefined);
   const [purchasing, setPurchasing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const canPurchase = userPlan?.type === "PayAsYouGo";
+  // the balance can be added to on every plan: on the yearly plan it pays for
+  // premium locations. The yearly plan is offered to those who are not on it.
+  const canUpgrade = userPlan?.type === "PayAsYouGo";
 
-  const loadUserPlan = async () => {
-    setErrored(false);
+  // whether a plan was fetched, for what is not rendered again with it: the
+  // reload when the window regains focus
+  const planLoaded = useRef(false);
+
+  // A plan that is shown stays when it cannot be fetched again: it is replaced
+  // by the error only when there is none to show.
+  // quiet: a reload nobody asked for, whose failure is not shown either,
+  // unless it is the server refusing the token: the user is signed out then.
+  const loadUserPlan = async (quiet: boolean = false) => {
     try {
       const plan = await invoke<UserPlan>("user_plan");
+      planLoaded.current = true;
       setUserPlan(plan);
+      setErrored(false);
     } catch (e) {
-      setErrored(true);
       const error = e as UiError;
-      handleError(error, navigate);
+      if (!planLoaded.current) {
+        setErrored(true);
+        handleError(error, navigate);
+      } else if (!quiet || isSignedOut(error)) {
+        handleError(error, navigate);
+      } else {
+        logError(`failed to reload plan: ${JSON.stringify(error)}`);
+      }
     }
     setLoading(false);
+  };
+
+  // asked for by the user, after a purchase or an upgrade in the browser: what
+  // is shown stays until the plan is fetched again
+  const refresh = async () => {
+    if (refreshing) {
+      return;
+    }
+    setRefreshing(true);
+    await Promise.all([
+      loadUserPlan(),
+      new Promise((resolve) => setTimeout(resolve, REFRESH_SHOWN_MS)),
+    ]);
+    setRefreshing(false);
   };
 
   useEffect(() => {
@@ -121,11 +197,18 @@ function Plan() {
     // reload when window regains focus: user may have
     // completed purchase in browser
     const onFocus = () => {
-      loadUserPlan();
+      loadUserPlan(true);
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
+
+  // the yearly plan was bought: it is no longer offered
+  useEffect(() => {
+    if (!canUpgrade && selected?.type === "AnnualSubscription") {
+      setSelected(undefined);
+    }
+  }, [canUpgrade, selected]);
 
   const onBuy = () => {
     if (selected === undefined || purchasing) {
@@ -150,7 +233,13 @@ function Plan() {
       return "Buy Now";
     }
     if (selected.type === "PayAsYouGo") {
-      return `Add ${dollars(selected.content)} to balance`;
+      // what the balance grows by, which is more than what is paid when the
+      // amount comes with a bonus
+      const added =
+        selected.content === BONUS_AMOUNT_CENTS
+          ? selected.content + BONUS_CENTS
+          : selected.content;
+      return `Add ${wholeDollars(added)} to balance`;
     }
     return "Upgrade";
   };
@@ -160,125 +249,142 @@ function Plan() {
       return "";
     }
     if (selected.type === "PayAsYouGo") {
+      if (selected.content === BONUS_AMOUNT_CENTS) {
+        return `Pay ${wholeDollars(BONUS_AMOUNT_CENTS)} receive ${wholeDollars(
+          BONUS_AMOUNT_CENTS + BONUS_CENTS
+        )} in usage credit. That's ${wholeDollars(BONUS_CENTS)} free!`;
+      }
       return "Prepaid balance never expires.";
     }
     return "Yearly at just $3.33/mo. Unlimited data.";
   };
 
+  const loaded = !loading && !errored && userPlan !== undefined;
+  const yearlySelected = isSamePlan(selected, { type: "AnnualSubscription" });
+
   return (
-    <Layout>
-      <div className="flex flex-col h-full">
-        <Navbar header="Plan" />
-
-        {loading && (
-          <div className="flex-1 flex items-center justify-center">
-            <Spinner className="h-6 aspect-square" />
-          </div>
-        )}
-
-        {!loading && errored && (
-          <div className="flex-1 flex items-center justify-center">
-            <div
-              className="flex flex-row items-center gap-3 cursor-pointer"
-              tabIndex={0}
-              onClick={loadUserPlan}
-              onKeyDown={handleEnterKey(loadUserPlan)}
+    <Sheet
+      title="Plan"
+      width={440}
+      onClose={() => navigate("/")}
+      actions={
+        <SheetButton
+          onClick={refresh}
+          disabled={loading || refreshing}
+          aria-label="Refresh plan"
+          title="Refresh"
+        >
+          <RefreshCw
+            size={14}
+            strokeWidth={2.25}
+            className={refreshing ? "spin" : ""}
+          />
+        </SheetButton>
+      }
+      footer={
+        loaded ? (
+          <div className="flex flex-col gap-2">
+            <p className="flex min-h-9 items-center justify-center px-2 text-center text-sm text-fg-2">
+              {selected === undefined
+                ? canUpgrade
+                  ? "Select an amount or the yearly plan."
+                  : "Select an amount."
+                : selectionHeading()}
+            </p>
+            <button
+              className="btn btn-primary btn-lg w-full"
+              disabled={selected === undefined || purchasing}
+              onClick={onBuy}
             >
-              <span>Couldn't load plan, retry</span>
-              <MdRefresh size="1.5em" />
+              {purchasing ? <Spinner size={18} /> : buyButtonText()}
+            </button>
+          </div>
+        ) : undefined
+      }
+    >
+      {loading && (
+        <div className="flex h-40 items-center justify-center text-fg-2">
+          <Spinner size={24} />
+        </div>
+      )}
+
+      {!loading && errored && (
+        <div className="flex h-40 items-center justify-center">
+          <button
+            className="btn"
+            onClick={() => {
+              setLoading(true);
+              loadUserPlan();
+            }}
+          >
+            Couldn't load plan, retry
+            <RefreshCw size={15} strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
+      {loaded && (
+        <div className="flex flex-col gap-5 pt-1">
+          <CurrentPlan userPlan={userPlan} />
+
+          <div>
+            <h3 className="section-title">Prepaid Credit</h3>
+            <div className="flex flex-col gap-4 rounded-group bg-group px-3 pb-4 pt-3">
+              <p className="text-sm text-fg-2">Top up balance</p>
+              <div className="grid grid-cols-4 gap-2">
+                {PREPAID_AMOUNTS_CENTS.map((amountCents) => (
+                  <PriceCapsule
+                    key={amountCents}
+                    price={wholeDollars(amountCents)}
+                    badge={
+                      amountCents === BONUS_AMOUNT_CENTS
+                        ? `${wholeDollars(BONUS_CENTS)} FREE`
+                        : undefined
+                    }
+                    isSelected={isSamePlan(selected, {
+                      type: "PayAsYouGo",
+                      content: amountCents,
+                    })}
+                    disabled={purchasing}
+                    onClick={() =>
+                      setSelected({
+                        type: "PayAsYouGo",
+                        content: amountCents,
+                      })
+                    }
+                  />
+                ))}
+              </div>
             </div>
           </div>
-        )}
 
-        {!loading && !errored && userPlan !== undefined && (
-          <div className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto mx-3 flex flex-col gap-3 pb-2">
-              <CurrentPlan userPlan={userPlan} />
-
-              <div className="card bg-base-200 border border-base-300 shadow-sm rounded-box">
-                <div className="card-body px-4 py-3 gap-1">
-                  <h2 className="font-semibold">Prepaid Credit</h2>
-                  <p className="text-sm opacity-70">
-                    Add to Pay-as-you-go balance
-                  </p>
-                  <div className="divider my-0"></div>
-                  <div className="grid grid-cols-2 gap-3 justify-items-center py-1">
-                    {PREPAID_AMOUNTS_CENTS.map((amountCents) => (
-                      <PriceCapsule
-                        key={amountCents}
-                        price={dollars(amountCents)}
-                        isSelected={isSamePlan(selected, {
-                          type: "PayAsYouGo",
-                          content: amountCents,
-                        })}
-                        disabled={!canPurchase}
-                        onClick={() =>
-                          setSelected({
-                            type: "PayAsYouGo",
-                            content: amountCents,
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`card bg-base-200 border border-base-300 shadow-sm rounded-box ${
-                  canPurchase ? "cursor-pointer" : ""
+          {canUpgrade && (
+            <div>
+              <h3 className="section-title">Yearly Plan</h3>
+              <button
+                type="button"
+                aria-pressed={yearlySelected}
+                disabled={purchasing}
+                className={`flex w-full items-center justify-between gap-3 rounded-group bg-group px-3 py-3 text-left transition-shadow ${
+                  yearlySelected
+                    ? "shadow-[inset_0_0_0_2px_var(--accent)]"
+                    : "hover:shadow-[inset_0_0_0_1px_var(--line-strong)]"
                 }`}
-                onClick={() => {
-                  if (canPurchase) {
-                    setSelected({ type: "AnnualSubscription" });
-                  }
-                }}
+                onClick={() => setSelected({ type: "AnnualSubscription" })}
               >
-                <div className="card-body px-4 py-3">
-                  <div className="flex flex-row justify-between items-center">
-                    <div className="flex flex-col gap-1">
-                      <h2 className="font-semibold">Yearly Plan</h2>
-                      <p className="text-sm opacity-70">Get unlimited data</p>
-                    </div>
-                    <PriceCapsule
-                      price={`${dollars(YEARLY_PRICE_CENTS)}/year`}
-                      isSelected={isSamePlan(selected, {
-                        type: "AnnualSubscription",
-                      })}
-                      disabled={!canPurchase}
-                      onClick={() => setSelected({ type: "AnnualSubscription" })}
-                    />
-                  </div>
-                </div>
-              </div>
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-semibold">Unlimited data</span>
+                  <span className="text-sm text-fg-2">Just $3.33/mo</span>
+                </span>
+                <span className="tabular whitespace-nowrap font-semibold text-accent">
+                  {dollars(YEARLY_PRICE_CENTS)}/year
+                </span>
+              </button>
             </div>
-
-            {canPurchase && (
-              <div className="flex flex-col gap-2 px-4 pb-4">
-                <p
-                  className={`text-sm text-center opacity-70 min-h-10 px-2 flex items-center justify-center ${
-                    selected === undefined ? "invisible" : ""
-                  }`}
-                >
-                  {selectionHeading()}
-                </p>
-                <button
-                  className="btn btn-info w-full"
-                  disabled={selected === undefined || purchasing}
-                  onClick={onBuy}
-                >
-                  {purchasing ? (
-                    <Spinner className="h-6 aspect-square" />
-                  ) : (
-                    buyButtonText()
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </Layout>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
 

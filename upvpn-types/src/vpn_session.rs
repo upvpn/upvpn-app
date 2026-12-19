@@ -5,10 +5,13 @@ use ts_rs::TS;
 
 use crate::{location::Location, DateTimeUtc};
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(tag = "type", content = "payload")]
 pub enum VpnStatus {
+    /// The session was asked of the server, which has not answered yet
+    Requesting(Location),
+    /// The server took the request: it is now getting a server ready
     Accepted(Location),
     ServerCreated(Location),
     ServerRunning(Location),
@@ -25,6 +28,7 @@ impl Display for VpnStatus {
             f,
             "Status: {}",
             match self {
+                VpnStatus::Requesting(location) => format!("Requesting, City: {}", location.city),
                 VpnStatus::Accepted(location) => format!("Accepted, City: {}", location.city),
                 VpnStatus::Connected(location, _) => format!("Connected, City: {}", location.city),
                 VpnStatus::Connecting(location) => format!("Connecting, City: {}", location.city),

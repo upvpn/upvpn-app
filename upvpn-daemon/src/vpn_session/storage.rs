@@ -30,7 +30,6 @@ pub struct TunnelTransitionProcessed {
     pub tunnel_command: Option<TunnelCommand>,
     pub end_session: Option<String>,
     pub notification: Option<Notification>,
-    pub client_connected: Option<SessionInfo>,
 }
 
 #[derive(Clone)]
@@ -96,6 +95,7 @@ impl VpnSessionStorage {
             server_ipv4_endpoint: Set(None),
             server_private_ipv4: Set(None),
             server_public_key: Set(None),
+            server_preshared_key: Set(None),
             requested_at: Set(Utc::now().to_rfc3339()),
             mark_for_deletion: Set(false),
         };
@@ -131,10 +131,12 @@ impl VpnSessionStorage {
                 marked_result.rows_affected
             );
 
-            if let Some(vpn_session_uuid) = vpn_session.session_uuid {
+            // a request the server did not answer yet has no session uuid: it is ended by its
+            // request id, which the nil uuid stands for
+            if let Ok(request_id) = Uuid::parse_str(&vpn_session.request_id) {
                 return Ok(Some(SessionInfo {
-                    request_id: Uuid::parse_str(&vpn_session.request_id).unwrap(),
-                    vpn_session_id: Uuid::parse_str(&vpn_session_uuid).unwrap(),
+                    request_id,
+                    vpn_session_id: session_uuid_or_nil(vpn_session.session_uuid.as_deref()),
                 }));
             }
         } else {
@@ -167,16 +169,15 @@ impl VpnSessionStorage {
             .all(&self.db)
             .await
             .map(|sessions| {
+                // a request that was never answered has no session uuid, and is reclaimed too:
+                // the server may have accepted it (ended by request id, see session_uuid_or_nil)
                 sessions
                     .into_iter()
-                    .filter(|session| {
-                        session.session_uuid.is_some()
-                            && Uuid::parse_str(&session.session_uuid.as_ref().unwrap()).is_ok()
-                            && Uuid::parse_str(&session.request_id).is_ok()
-                    })
-                    .map(|session| SessionInfo {
-                        request_id: Uuid::parse_str(&session.request_id).unwrap(),
-                        vpn_session_id: Uuid::parse_str(&session.session_uuid.unwrap()).unwrap(),
+                    .filter_map(|session| {
+                        Some(SessionInfo {
+                            request_id: Uuid::parse_str(&session.request_id).ok()?,
+                            vpn_session_id: session_uuid_or_nil(session.session_uuid.as_deref()),
+                        })
                     })
                     .collect()
             })
@@ -194,6 +195,19 @@ impl VpnSessionStorage {
             )
             .filter(
                 upvpn_entity::vpn_session::Column::RequestId.eq(accepted.request_id.to_string()),
+            )
+            .exec(&self.db)
+            .await?;
+        Ok(())
+    }
+
+    /// Marks the request to be ended on the server by the reclaimer, until it is deleted
+    pub async fn mark_for_deletion(&self, request_id: Uuid) -> Result<(), DbErr> {
+        upvpn_entity::vpn_session::Entity::update_many()
+            .filter(upvpn_entity::vpn_session::Column::RequestId.eq(request_id.to_string()))
+            .col_expr(
+                upvpn_entity::vpn_session::Column::MarkForDeletion,
+                Expr::value(true),
             )
             .exec(&self.db)
             .await?;
@@ -322,6 +336,7 @@ impl VpnSessionStorage {
                     vpn_session.server_private_ipv4 =
                         Set(Some(server_ready.private_ipv4.to_string()));
                     vpn_session.server_public_key = Set(Some(server_ready.public_key));
+                    vpn_session.server_preshared_key = Set(server_ready.preshared_key);
 
                     vpn_session.update(&self.db).await?;
 
@@ -366,112 +381,105 @@ impl VpnSessionStorage {
             .one(&self.db)
             .await?;
 
-        let (vpn_status, tunnel_command, end_session, notification, client_connected) =
-            match vpn_session {
-                Some(vpn_session) => {
-                    tracing::info!(
-                        "vpn session status {:?} during tunnel transition",
-                        vpn_session.server_status
-                    );
-                    let location: Location = vpn_session.clone().into();
-                    match transition {
-                        TunnelStateTransition::Disconnected => {
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Connecting(_) => {
-                            (VpnStatus::Connecting(location), None, None, None, None)
-                        }
-                        TunnelStateTransition::Connected(_) => {
-                            let mut vpn_session_updated: upvpn_entity::vpn_session::ActiveModel =
-                                vpn_session.clone().into();
-                            vpn_session_updated.server_status =
-                                Set(Some(String::from(StorageServerStatus::ClientConnected)));
-                            vpn_session_updated.update(&self.db).await?;
+        let (vpn_status, tunnel_command, end_session, notification) = match vpn_session {
+            Some(vpn_session) => {
+                tracing::info!(
+                    "vpn session status {:?} during tunnel transition",
+                    vpn_session.server_status
+                );
+                let location: Location = vpn_session.clone().into();
+                match transition {
+                    TunnelStateTransition::Disconnected { .. } => {
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Connecting(_) => {
+                        (VpnStatus::Connecting(location), None, None, None)
+                    }
+                    TunnelStateTransition::Connected(_) => {
+                        let mut vpn_session_updated: upvpn_entity::vpn_session::ActiveModel =
+                            vpn_session.clone().into();
+                        vpn_session_updated.server_status =
+                            Set(Some(String::from(StorageServerStatus::ClientConnected)));
+                        vpn_session_updated.update(&self.db).await?;
 
-                            (
-                                VpnStatus::Connected(location, Utc::now()),
-                                None,
-                                None,
-                                None,
-                                Some(SessionInfo {
-                                    request_id: Uuid::parse_str(&vpn_session.request_id).unwrap(),
-                                    vpn_session_id: Uuid::parse_str(
-                                        &vpn_session.session_uuid.unwrap(),
-                                    )
-                                    .unwrap(),
-                                }),
-                            )
-                        }
-                        TunnelStateTransition::Disconnecting(_) => {
-                            (VpnStatus::Disconnecting(location), None, None, None, None)
-                        }
-                        TunnelStateTransition::Error(error_state) => {
-                            tracing::error!("tunnel errored: {error_state:?}");
-                            (
-                                VpnStatus::Disconnected,
-                                Some(TunnelCommand::Disconnect),
-                                Some(self.message_from_error(&error_state)),
-                                Some(Notification {
-                                    id: format!("ce-{}", &vpn_session.request_id),
-                                    message: self.message_from_error(&error_state),
-                                    notification_type: NotificationType::ClientFailed,
-                                    timestamp: Utc::now(),
-                                }),
-                                None,
-                            )
-                        }
+                        // nothing to tell the server: it sees the device connect
+                        (VpnStatus::Connected(location, Utc::now()), None, None, None)
+                    }
+                    TunnelStateTransition::Disconnecting(_) => {
+                        (VpnStatus::Disconnecting(location), None, None, None)
+                    }
+                    TunnelStateTransition::Error(error_state) => {
+                        tracing::error!("tunnel errored: {error_state:?}");
+                        (
+                            VpnStatus::Disconnected,
+                            Some(TunnelCommand::Disconnect),
+                            Some(self.message_from_error(&error_state)),
+                            Some(Notification {
+                                id: format!("ce-{}", &vpn_session.request_id),
+                                message: self.message_from_error(&error_state),
+                                notification_type: NotificationType::ClientFailed,
+                                timestamp: Utc::now(),
+                            }),
+                        )
                     }
                 }
-                None => {
-                    tracing::info!("No vpn session found during tunnel transition");
-                    match transition {
-                        TunnelStateTransition::Disconnected => {
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Connecting(_) => {
-                            tracing::warn!(
-                                "dropping connecting state transition as no vpn session found"
-                            );
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Connected(_) => {
-                            tracing::warn!(
-                                "dropping connected state transition as no vpn session found"
-                            );
-                            (VpnStatus::Disconnected, None, None, None, None)
-                        }
-                        TunnelStateTransition::Disconnecting(_) => {
-                            if let VpnStatus::Disconnecting(location) = current_state {
-                                (VpnStatus::Disconnecting(location), None, None, None, None)
-                            } else {
-                                panic!("No vpn session found; current state is {current_state} and tunnel transitioned to disconnecting");
-                            }
-                        }
-                        TunnelStateTransition::Error(error_state) => {
-                            tracing::error!("tunnel errored: {error_state:?}");
-                            (
-                                VpnStatus::Disconnected,
-                                Some(TunnelCommand::Disconnect),
-                                Some(self.message_from_error(&error_state)),
-                                Some(Notification {
-                                    id: "unknown".into(),
-                                    message: self.message_from_error(&error_state),
-                                    notification_type: NotificationType::ClientFailed,
-                                    timestamp: Utc::now(),
-                                }),
-                                None,
-                            )
+            }
+            None => {
+                tracing::info!("No vpn session found during tunnel transition");
+                match transition {
+                    TunnelStateTransition::Disconnected { .. } => {
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Connecting(_) => {
+                        tracing::warn!(
+                            "dropping connecting state transition as no vpn session found"
+                        );
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Connected(_) => {
+                        tracing::warn!(
+                            "dropping connected state transition as no vpn session found"
+                        );
+                        (VpnStatus::Disconnected, None, None, None)
+                    }
+                    TunnelStateTransition::Disconnecting(_) => {
+                        if let VpnStatus::Disconnecting(location) = current_state {
+                            (VpnStatus::Disconnecting(location), None, None, None)
+                        } else {
+                            panic!("No vpn session found; current state is {current_state} and tunnel transitioned to disconnecting");
                         }
                     }
+                    TunnelStateTransition::Error(error_state) => {
+                        tracing::error!("tunnel errored: {error_state:?}");
+                        (
+                            VpnStatus::Disconnected,
+                            Some(TunnelCommand::Disconnect),
+                            Some(self.message_from_error(&error_state)),
+                            Some(Notification {
+                                id: "unknown".into(),
+                                message: self.message_from_error(&error_state),
+                                notification_type: NotificationType::ClientFailed,
+                                timestamp: Utc::now(),
+                            }),
+                        )
+                    }
                 }
-            };
+            }
+        };
 
         Ok(TunnelTransitionProcessed {
             vpn_status,
             tunnel_command,
             end_session,
             notification,
-            client_connected,
         })
     }
+}
+
+/// The session's uuid, or the nil uuid when the server never gave one: the server ends a
+/// session asked for with the nil uuid by its request id, whether or not it exists yet.
+fn session_uuid_or_nil(session_uuid: Option<&str>) -> Uuid {
+    session_uuid
+        .and_then(|uuid| Uuid::parse_str(uuid).ok())
+        .unwrap_or(Uuid::nil())
 }

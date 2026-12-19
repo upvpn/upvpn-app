@@ -1,8 +1,7 @@
-import React from "react";
 import useAuthStatus from "../hooks/useAuthStatus";
 import { Navigate, Outlet } from "react-router-dom";
-import Spinner from "./Spinner";
-import Hero from "./Hero";
+import Spinner from "./ui/Spinner";
+import Welcome from "./Welcome";
 
 function ProtectedRoute() {
   const [checkingAuthStatus, daemonOffline, signedIn] = useAuthStatus();
@@ -17,9 +16,12 @@ function ProtectedRoute() {
 
   if (checkingAuthStatus) {
     return (
-      <Hero>
-        <Spinner className="w-24 h-24" />
-      </Hero>
+      <Welcome>
+        <div className="flex flex-col items-center gap-4 text-fg-2">
+          <Spinner size={28} />
+          <p className="text-sm">Starting…</p>
+        </div>
+      </Welcome>
     );
   } else {
     return <Navigate to="/sign-in" />;

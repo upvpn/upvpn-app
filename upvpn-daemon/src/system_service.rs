@@ -11,7 +11,7 @@ use std::{
     thread,
     time::Duration,
 };
-use talpid_types::ErrorExt;
+use talpid_error::ErrorExt;
 use windows_service::{
     service::{
         ServiceAccess, ServiceControl, ServiceControlAccept, ServiceExitCode, ServiceState,

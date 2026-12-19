@@ -7,7 +7,7 @@ use upvpn_migration::{
 };
 use upvpn_types::location::Location;
 
-const RECENT_LIMIT: u64 = 2;
+const RECENT_LIMIT: u64 = 5;
 
 #[derive(Clone)]
 pub struct LocationStorage {

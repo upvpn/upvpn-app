@@ -4,88 +4,98 @@
 
 ### Common for all Platforms
 
+Rust is installed by rustup in the version of `rust-toolchain.toml`, which is the version
+the mullvadvpn-app fork builds with.
+
 ```
-cargo install cargo-deb
-cargo install cargo-generate-rpm
 cargo install --force cargo-make
 cargo install sd
 cargo install ripgrep
-cargo install cargo-about
+cargo install cargo-about --features cli
 ```
 
 ### Setup Git
 
-For crates used via git repo
+For crates used via git repo:
 ```
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 ```
 
-For OpenSSL
-```
-git config --global url."https://github.com/openssl/openssl.git".insteadOf "git://git.openssl.org/openssl.git"
-```
-
 ### Linux
 
+`upvpn-packages/Dockerfile` has everything that is needed and is the reference. On Debian
+or Ubuntu:
+
 ```
-sudo apt install libwebkit2gtk-4.1-dev \
-    build-essential \
+sudo apt install build-essential \
+    cmake \
     curl \
-    wget \
     file \
-    libssl-dev \
-    libayatana-appindicator3-dev \
-    librsvg2-dev \
+    jq \
     pkg-config \
-    libgtk-3-dev \
-    libssl-dev \
-    libsoup2.4-dev \
-    libjavascriptcoregtk-4.0-dev \
-    libnss3-tools \
+    protobuf-compiler libprotobuf-dev \
+    libdbus-1-dev \
     libmnl-dev \
     libnftnl-dev \
-    protobuf-compiler \
-    zip
-```
-
-Install protoc on x86_64/amd64 machines
-```
-# x86_64
-curl -Lo protoc-3.19.1-linux-x86_64.zip \
-    https://github.com/protocolbuffers/protobuf/releases/download/v3.19.1/protoc-3.19.1-linux-x86_64.zip  && \
-    unzip protoc-3.19.1-linux-x86_64.zip -d /tmp && \
-    mv /tmp/bin/protoc /usr/bin/protoc && \
-    rm protoc-3.19.1-linux-x86_64.zip
-```
-
-Install protoc on arm64 machines
-```
-# aarch64
-curl -Lo protoc-3.19.1-linux-aarch_64.zip \
-    https://github.com/protocolbuffers/protobuf/releases/download/v3.19.1/protoc-3.19.1-linux-aarch_64.zip  && \
-    unzip protoc-3.19.1-linux-aarch_64.zip -d /tmp && \
-    sudo mv /tmp/bin/protoc /usr/bin/protoc && \
-    rm protoc-3.19.1-linux-aarch_64.zip
-
+    libssl-dev \
+    libgtk-3-dev \
+    libsoup-3.0-dev \
+    libjavascriptcoregtk-4.1-dev \
+    libwebkit2gtk-4.1-dev \
+    libayatana-appindicator3-dev \
+    librsvg2-dev \
+    libxdo-dev \
+    rpm
 ```
 
 ### macOS
 TODO
 
 ### Windows
-TODO
 
-## Build Debian package
+- Install Git Bash (all commands are run in this bash terminal): https://git-scm.com/install/windows
+- In Visual Studio 2022, From (Tools -> Get tools and features) install "Desktop development with C++"
+- Setup for Tauri & UI:
+
+```sh
+cargo install tauri-cli --version "^2.0.0" --locked
+winget install Volta.Volta # then restart shell
+volta setup # then restart shell
+volta install node@26.15.0
+cd upvpn-ui && npm i
+# With this "cargo tauri dev" should run the UI
+```
+
+- Setup for MSI:
+
+Install Wix: https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm
+
+- Setup PATH
+
+In `~/.bashrc`
+```sh
+export PATH="$PATH:/c/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin:/c/Program Files (x86)/WiX Toolset v3.14/bin"
+```
+
+- Setup for Daemon:
+```sh
+cargo make cargo-config
+cargo make setupupstream
+cargo make winfw
+```
+
+
+## Build Debian and RPM packages
+
+Both are made by the Tauri bundler, for the architecture of the machine, from
+`upvpn-ui/src-tauri/tauri.linux.conf.json` and the files in `upvpn-packages/linux`:
 
 ```
-cargo make deb
+cargo make linux-packages
 ```
 
-## Build RPM package
-
-```
-cargo make rpm
-```
+The packages run on distributions with a glibc at least as new as the one of the machine
+they are built on, so packages for release are built in the builder image, see below.
 
 ## Build macOS package
 
@@ -104,9 +114,22 @@ cargo make pkg
 
 ## Build installer for Windows
 
+For the architecture of the machine, x64 or arm64:
+
 ```
 cargo make msi
 ```
+
+For the other one, with its Rust target and its Visual Studio build tools installed
+(`rustup target add aarch64-pc-windows-msvc`, MSVC ARM64 build tools):
+
+```
+cargo make -e TARGET=aarch64-pc-windows-msvc msi
+cargo make -e TARGET=x86_64-pc-windows-msvc msi
+```
+
+The installer is `upvpn-packages/windows/UpVPN-<x64|arm64>-<version>.msi`. An installer for
+arm64 takes WiX 3.14 or later.
 
 To codesign for distribution:
 
@@ -116,25 +139,77 @@ SIGN=true cargo make msi
 
 ## Building for Production for Linux
 
+The builder image is Debian 12, the oldest distribution the packages are to run on. It
+builds for the architecture it runs as, `amd64` or `arm64`, which is the architecture of the
+machine unless `LINUX_ARCH` is given: there is no cross compiling.
+
 ### Build the Builder
 
-Build the Docker image to build upvpn app.
 ```
 cd upvpn-packages
 cargo make builder
+cargo make -e LINUX_ARCH=amd64 builder
 ```
 
-This will output `tag.txt`, commit it into source code.
+The image is tagged with the hash of `upvpn-packages/Dockerfile` and the architecture, so the
+tag is the same on every machine and changes only when the Dockerfile does. There is nothing
+to commit.
 
 ### Build .deb and .rpm
 
-This step uses builder Docker image with tag in `upvpn-packages/tag.txt`. The final rpm and deb packages will be stored in `dist` directory.
+This step uses the builder image tagged with the hash of `upvpn-packages/Dockerfile`: build
+the builder again after a change to the Dockerfile. The packages
+are stored in `dist/linux-<arch>`.
 
 ```
-# For host platform
+# For the architecture of the machine
 cargo make linux
 
-# For target platform
-cargo make -e TARGET=x86_64-unknown-linux-gnu linux
-cargo make -e TARGET=aarch64-unknown-linux-gnu linux
+# For another one, emulated
+cargo make -e LINUX_ARCH=amd64 linux
+cargo make -e LINUX_ARCH=arm64 linux
 ```
+
+## Updates installed by the app
+
+The app finds an update at `/api/v1/desktop-update/latest.json` of the API, downloads the
+installer of its platform (the deb, rpm, pkg or msi a user downloads), checks the signature
+of it and installs it: see `upvpn-ui/src-tauri/src/commands/update.rs`.
+
+### The key
+
+Made once, and kept out of the repository:
+
+```
+cd upvpn-ui && npm run tauri -- signer generate -w <path-to-key>
+```
+
+The public key it prints goes in `plugins.updater.pubkey` of
+`upvpn-ui/src-tauri/tauri.conf.json`. A build without it does not install updates: it tells
+of a new version and links to the download page.
+
+### Sign the installers
+
+An installer is signed as the last thing that is done to it: the pkg after it is notarized
+and stapled, the msi after `SIGN=true cargo make msi`. Each gets a `.sig` file beside it.
+
+```
+export TAURI_SIGNING_PRIVATE_KEY_PATH=<path-to-key>
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...
+
+cargo make sign-update <package-paths|wildcard-paths>
+```
+
+### The manifest
+
+With the installers of all platforms and their `.sig` files in one directory, and the
+address they are served under:
+
+```
+cargo make update-manifest dist/release https://upvpn-packages.upvpn.app/v<version>
+```
+
+writes to `dist/latest.json` what the API gives at `/api/v1/desktop-update/latest.json`: the version, and for
+each of `{linux,darwin,windows}-{x86_64,aarch64}-{deb,rpm,pkg,msi}` the address of the
+installer and its signature. The version is the same for every platform: an update is
+published once the installers of all of them are uploaded.

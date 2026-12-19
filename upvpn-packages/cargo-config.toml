@@ -1,20 +1,15 @@
-[target.x86_64-unknown-linux-gnu]
-rustflags = ["-L", "__REPO_ROOT__/build/lib/x86_64-unknown-linux-gnu"]
-
-[target.aarch64-unknown-linux-gnu]
-rustflags = ["-L", "__REPO_ROOT__/build/lib/aarch64-unknown-linux-gnu"]
-
-[target.x86_64-apple-darwin]
-rustflags = ["-L", "__REPO_ROOT__/build/lib/x86_64-apple-darwin"]
-
-[target.aarch64-apple-darwin]
-rustflags = ["-L", "__REPO_ROOT__/build/lib/aarch64-apple-darwin"]
+# Copied to .cargo/config.toml by "cargo make cargo-config", for the Windows build:
+# where winfw.lib is, which "cargo make winfw" builds from the mullvadvpn-app fork, and a
+# static C runtime
 
 [target.x86_64-pc-windows-msvc]
 rustflags = [
-    "-L", "__REPO_ROOT__/build/lib/x86_64-pc-windows-msvc", 
-    "-L", "__REPO_ROOT__/windows/x86_64-pc-windows-msvc/x64-Release", 
-    "-Ctarget-feature=+crt-static"]
+    "-L", "__REPO_ROOT__/windows/x86_64-pc-windows-msvc/x64-Release",
+    "-Ctarget-feature=+crt-static",
+]
 
-[target.i686-pc-windows-msvc]
-rustflags = ["-Ctarget-feature=+crt-static"]
+[target.aarch64-pc-windows-msvc]
+rustflags = [
+    "-L", "__REPO_ROOT__/windows/aarch64-pc-windows-msvc/ARM64-Release",
+    "-Ctarget-feature=+crt-static",
+]

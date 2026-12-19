@@ -7,7 +7,7 @@ use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 use upvpn_config::config;
 
-const DEBUG: &[&str] = &["talpid_core"];
+const DEBUG: &[&str] = &["talpid_core", "talpid_routing", "talpid_wireguard"];
 
 const INFO: &[&str] = &[
     "h2",
@@ -22,6 +22,8 @@ const INFO: &[&str] = &[
     "tower",
     "tokio_util",
     "tonic",
+    "reqwest",
+    "hyper_util",
 ];
 
 const ERROR: &[&str] = &[];

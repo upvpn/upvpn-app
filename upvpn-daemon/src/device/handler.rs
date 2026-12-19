@@ -1,11 +1,10 @@
 use tokio::sync::{mpsc, oneshot};
 use upvpn_controller::auth::Auth;
 use upvpn_migration::sea_orm::DatabaseConnection;
-use upvpn_server::rest::ServerRestApiNoAuth;
 use upvpn_server::{ServerApi, ServerApiNoAuth};
 use upvpn_types::account::AccountInfo;
-use upvpn_types::rest::{SsoAddDeviceRequest, SsoCredentials, SsoDeviceInfo};
-use upvpn_types::upvpn_server::{AddDeviceRequest, UserCredentials};
+use upvpn_types::rest::{AddDeviceRequest, AddDeviceResponse, SsoAddDeviceRequest, SsoCredentials};
+use upvpn_types::upvpn_server::UserCredentials;
 
 use crate::{account_storage::AccountStorage, token_storage::TokenStorage, AckTx, ResponseTx};
 
@@ -44,11 +43,6 @@ impl DeviceHandler {
 
     pub async fn account_info(&self) -> Result<AccountInfo, DeviceError> {
         self.send_command(move |tx| DeviceCommand::AccountInfo(tx))
-            .await
-    }
-
-    pub async fn latest_app_version(&self) -> Result<String, DeviceError> {
-        self.send_command(move |tx| DeviceCommand::LatestAppVersion(tx))
             .await
     }
 
@@ -96,7 +90,6 @@ pub enum DeviceCommand {
     AccountInfo(ResponseTx<AccountInfo, DeviceError>),
     IsAuthenticated(ResponseTx<bool, DeviceError>),
     Shutdown(AckTx),
-    LatestAppVersion(ResponseTx<String, DeviceError>),
 }
 
 pub struct DeviceService {
@@ -155,70 +148,64 @@ impl DeviceService {
             DeviceCommand::AccountInfo(tx) => self.handle_account_info(tx).await,
             DeviceCommand::IsAuthenticated(tx) => self.handle_is_authenticated(tx).await,
             DeviceCommand::Shutdown(_) => {}
-            DeviceCommand::LatestAppVersion(tx) => self.handle_latest_app_version(tx).await,
         }
     }
 
-    async fn handle_latest_app_version_inner(&mut self) -> Result<String, DeviceError> {
-        let mut server_api = ServerApi::new(self.token_storage.clone()).await?;
-        let version = server_api.latest_app_version().await?;
+    /// What both ways of signing in end with: the device token and the address of the
+    /// device in the VPN are saved, with the email of the account when it is known.
+    async fn signed_in(
+        &mut self,
+        device_unique_id: uuid::Uuid,
+        response: AddDeviceResponse,
+        email: Option<String>,
+    ) -> Result<(), DeviceError> {
+        // save token
+        self.token_storage
+            .save_token(response.token.clone())
+            .await?;
 
-        Ok(version)
-    }
+        // save account email
+        if let Some(email) = email {
+            self.account_storage.save_email(email.clone()).await?;
+            self.email = Some(email);
+        }
 
-    async fn handle_latest_app_version(&mut self, tx: ResponseTx<String, DeviceError>) {
-        Self::oneshot_send(
-            tx,
-            self.handle_latest_app_version_inner().await,
-            "handle_latest_app_version_inner",
-        );
+        // update device ip addresses
+        let device_details = self
+            .device_storage
+            .update_ipv4_address(device_unique_id, response.device_addresses.ipv4_address)
+            .await?;
+
+        tracing::info!("Successfully signed in {device_details}");
+
+        // keep this new token in memory
+        self.token = Some(response.token);
+
+        Ok(())
     }
 
     async fn handle_sign_in_inner(
         &mut self,
         user_creds: UserCredentials,
     ) -> Result<(), DeviceError> {
-        let mut upvpn_service = ServerApiNoAuth::new().await?;
         self.device_storage
             .init()
             .await
             .map_err(DeviceError::InitError)?;
         let device_details = self.device_storage.get_device().await?.unwrap();
+        let device_unique_id = device_details.unique_id;
 
         let email = user_creds.email.clone();
 
-        let add_device_request = AddDeviceRequest {
+        let request = AddDeviceRequest {
             user_creds,
-            device_info: device_details.clone().into(),
+            device_info: device_details.into(),
         };
 
-        // make API call
-        let add_device_response = upvpn_service.add_device(add_device_request).await?;
+        let response = ServerApiNoAuth::new().add_device(&request).await?;
 
-        // save token
-        self.token_storage
-            .save_token(add_device_response.token.clone())
-            .await?;
-
-        // save account email
-        self.account_storage.save_email(email.clone()).await?;
-        self.email = Some(email);
-
-        // update device ip addresses
-        let device_details = self
-            .device_storage
-            .update_ipv4_address(
-                device_details.unique_id,
-                add_device_response.device_addresses.ipv4_address,
-            )
-            .await?;
-
-        tracing::info!("Successfully signed in {device_details}");
-
-        // keep this new token in memory
-        self.token = Some(add_device_response.token);
-
-        Ok(())
+        self.signed_in(device_unique_id, response, Some(email))
+            .await
     }
 
     async fn handle_sign_in(
@@ -258,64 +245,18 @@ impl DeviceService {
             .await
             .map_err(DeviceError::InitError)?;
         let device_details = self.device_storage.get_device().await?.unwrap();
+        let device_unique_id = device_details.unique_id;
 
-        let device_type_str = match device_details.device_type {
-            upvpn_types::upvpn_server::DeviceType::Linux => "linux",
-            upvpn_types::upvpn_server::DeviceType::MacOS => "macos",
-            upvpn_types::upvpn_server::DeviceType::Windows => "windows",
-            upvpn_types::upvpn_server::DeviceType::IOS => "ios",
-            upvpn_types::upvpn_server::DeviceType::Android => "android",
-        };
+        let email = Self::email_from_id_token(&id_token);
 
         let request = SsoAddDeviceRequest {
             sso_credentials: SsoCredentials { provider, id_token },
-            device_info: SsoDeviceInfo {
-                name: device_details.name.clone(),
-                version: device_details.version.clone(),
-                arch: device_details.arch.clone(),
-                public_key: device_details.wireguard_meta.public_key().to_base64(),
-                unique_id: device_details.unique_id,
-                device_type: device_type_str.to_string(),
-            },
+            device_info: device_details.into(),
         };
 
-        let email = Self::email_from_id_token(&request.sso_credentials.id_token);
+        let response = ServerApiNoAuth::new().sso_add_device(&request).await?;
 
-        let response = ServerRestApiNoAuth::new()
-            .sso_add_device(&request)
-            .await
-            .map_err(|e| DeviceError::SsoRestError(e.to_string()))?;
-
-        // save token
-        self.token_storage
-            .save_token(response.token.clone())
-            .await?;
-
-        // save account email
-        if let Some(email) = email {
-            self.account_storage.save_email(email.clone()).await?;
-            self.email = Some(email);
-        }
-
-        // parse ipv4 address
-        let ipv4_address: std::net::Ipv4Addr = response
-            .device_addresses
-            .ipv4_address
-            .parse()
-            .map_err(|e| DeviceError::SsoRestError(format!("invalid ipv4 address: {e}")))?;
-
-        // update device ip addresses
-        let device_details = self
-            .device_storage
-            .update_ipv4_address(device_details.unique_id, ipv4_address)
-            .await?;
-
-        tracing::info!("Successfully signed in via SSO {device_details}");
-
-        // keep this new token in memory
-        self.token = Some(response.token);
-
-        Ok(())
+        self.signed_in(device_unique_id, response, email).await
     }
 
     async fn handle_sso_sign_in(
@@ -333,14 +274,12 @@ impl DeviceService {
 
     async fn handle_sign_out_inner(&mut self) -> Result<(), DeviceError> {
         // make API call to invalidate token
-        let mut server_api = ServerApi::new(self.token_storage.clone()).await?;
+        let result = ServerApi::new(self.token_storage.clone()).sign_out().await;
 
-        let status = server_api.sign_out().await;
-
-        // Handle any error other than unauthenticated
-        if let Err(status) = status {
-            if status.code() != tonic::Code::Unauthenticated {
-                return Err(DeviceError::Server(status));
+        // a token the server refuses is as good as signed out: any other error is handled
+        if let Err(err) = result {
+            if !err.is_unauthenticated() {
+                return Err(DeviceError::Api(err));
             }
         }
 

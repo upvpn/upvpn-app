@@ -8,6 +8,8 @@ set -euo pipefail
 INSTALL_DIR="/Applications"
 LOG_DIR="/var/log/upvpn"
 UPVPN_DAEMON_PLIST_PATH="/Library/LaunchDaemons/app.upvpn.daemon.plist"
+# left by preinstall when it quit the app
+REOPEN_APP_MARKER="/var/run/app.upvpn.reopen"
 
 mkdir -p $LOG_DIR
 chmod 755 $LOG_DIR
@@ -23,7 +25,7 @@ UPVPN_DAEMON_PLIST=$(cat <<-PLIST
         <string>app.upvpn.daemon</string>
         <key>ProgramArguments</key>
         <array>
-            <string>${INSTALL_DIR}/upvpn.app/Contents/Resources/upvpn-daemon</string>
+            <string>${INSTALL_DIR}/UpVPN Desktop.app/Contents/Resources/upvpn-daemon</string>
         </array>
         <key>UserName</key>
         <string>root</string>
@@ -51,12 +53,42 @@ launch_daemon() {
 
 sym_link() {
     mkdir -p /usr/local/bin
-    ln -sf "${INSTALL_DIR}/upvpn.app/Contents/Resources/upvpn" /usr/local/bin/upvpn
+    ln -sf "${INSTALL_DIR}/UpVPN Desktop.app/Contents/Resources/upvpn" /usr/local/bin/upvpn
+}
+
+# Opens the app for the user at the console, when the installation is complete.
+#  - The app that preinstall quit is always opened again. An update the app installs itself
+#    counts on it: the app opened this package and was quit by it.
+#  - Otherwise the app is opened only when the package is installed with the Installer app:
+#    "installer -pkg" (a script, ssh, MDM) sets COMMAND_LINE_INSTALL, and nobody may be
+#    there to see the app.
+open_app() {
+    if [[ -f "${REOPEN_APP_MARKER}" ]]; then
+        rm -f "${REOPEN_APP_MARKER}"
+    elif [[ -n "${COMMAND_LINE_INSTALL:-}" ]]; then
+        echo "Installed from the command line, the app is not opened"
+        return 0
+    fi
+
+    local user uid
+    user=$(stat -f%Su /dev/console 2>/dev/null || true)
+    # root owns the console when nobody is logged in at it
+    if [[ -z "${user}" || "${user}" == "root" ]]; then
+        return 0
+    fi
+    uid=$(id -u "${user}" 2>/dev/null || true)
+    if [[ -z "${uid}" ]]; then
+        return 0
+    fi
+
+    launchctl asuser "${uid}" sudo -u "${user}" open "${INSTALL_DIR}/UpVPN Desktop.app" \
+        || echo "Failed to open the app"
 }
 
 main() {
     launch_daemon
     sym_link
+    open_app
 }
 
 main "$@"

@@ -1,64 +1,37 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
 
 type Props = {
   connectedTime: DateTime;
 };
 
+const elapsed = (connectedTime: DateTime) =>
+  DateTime.now().diff(connectedTime, ["days", "hours", "minutes", "seconds"]);
+
+const twoDigits = (value: number): string =>
+  Math.max(0, Math.floor(value)).toString().padStart(2, "0");
+
+// time connected, counting up
 const Timer = ({ connectedTime }: Props) => {
-  const [diff, setDiff] = useState(
-    DateTime.now().diff(connectedTime, ["days", "hours", "minutes", "seconds"])
-  );
+  const [diff, setDiff] = useState(elapsed(connectedTime));
 
   useEffect(() => {
+    setDiff(elapsed(connectedTime));
     const interval = setInterval(() => {
-      let newDiff = DateTime.now().diff(connectedTime, [
-        "days",
-        "hours",
-        "minutes",
-        "seconds",
-      ]);
-      setDiff(newDiff);
+      setDiff(elapsed(connectedTime));
     }, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [connectedTime.toMillis()]);
 
-  const days = diff.days.toLocaleString("en-US", { minimumIntegerDigits: 2 });
-  const hours = diff.hours.toLocaleString("en-US", { minimumIntegerDigits: 2 });
-  const minutes = diff.minutes.toLocaleString("en-US", {
-    minimumIntegerDigits: 2,
-  });
-  const seconds = diff.seconds.toLocaleString("en-US", {
-    minimumIntegerDigits: 2,
-    maximumFractionDigits: 0,
-  });
-
+  const parts = [diff.hours, diff.minutes, diff.seconds];
   if (diff.days > 0) {
-    return (
-      <div className="badge badge-info">
-        <div className="w-24">
-          <span>{days}</span>
-          <span>:</span>
-          <span>{hours}</span>
-          <span>:</span>
-          <span>{minutes}</span>
-          <span>:</span>
-          <span>{seconds}</span>
-        </div>
-      </div>
-    );
+    parts.unshift(diff.days);
   }
 
   return (
-    <div className="badge badge-info">
-      <div className="w-16">
-        <span>{hours}</span>
-        <span>:</span>
-        <span>{minutes}</span>
-        <span>:</span>
-        <span>{seconds}</span>
-      </div>
-    </div>
+    <span className="tabular text-sm font-semibold text-fg-2" role="timer">
+      {parts.map(twoDigits).join(":")}
+    </span>
   );
 };
 
