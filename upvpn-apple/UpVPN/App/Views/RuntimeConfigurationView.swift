@@ -19,11 +19,11 @@ struct RuntimeConfigurationView: View {
     var body: some View {
         #if os(macOS)
         // a grouped Form draws each section in a rounded box as System Settings does; a List
-        // on macOS is a flat, sidebar-like list (see PlanView)
-        Form {
+        // on macOS is a flat, sidebar-like list (see PlanView). macOS 12 has no grouped
+        // Form and gets a List (see GroupedForm)
+        GroupedForm {
             sections
         }
-        .modifier(FormModifier())
         #else
         List {
             sections

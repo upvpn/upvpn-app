@@ -82,6 +82,29 @@ struct FormModifier: ViewModifier {
     }
 }
 
+#if os(macOS)
+/// Sections in a grouped Form, which draws each one in a rounded box as System Settings
+/// does. The grouped style needs macOS 13; on macOS 12 a Form is a bare stack with no
+/// padding, section boxes or scrolling, so the sections go in an inset List there.
+struct GroupedForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 13, *) {
+            Form {
+                content
+            }
+            .formStyle(.grouped)
+        } else {
+            List {
+                content
+            }
+            .listStyle(.inset)
+        }
+    }
+}
+#endif
+
 #Preview {
     SettingsView()
         .environmentObject(AuthViewModel(dataRepository: DataRepository.shared, isDisconnected: { return true }))
