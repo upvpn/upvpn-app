@@ -44,6 +44,7 @@ struct MainViewContentOld: View {
             NavigationView {
                 SettingsView()
                     .navigationTitle("Account")
+                    .navigationBarTitleDisplayMode(.inline)
             }
             // for iOS 15 (otherwise it crashes):
             // https://stackoverflow.com/questions/65316497/swiftui-navigationview-navigationbartitle-layoutconstraints-issue
@@ -118,6 +119,7 @@ struct MainViewContentNew: View {
             NavigationStack {
                 SettingsView()
                     .navigationTitle("Account")
+                    .navigationBarTitleDisplayMode(.inline)
             }
             .tabItem {
                 Label {
@@ -191,6 +193,7 @@ struct MainViewContent18: View {
                     NavigationStack {
                         SettingsView()
                             .navigationTitle("Account")
+                            .navigationBarTitleDisplayMode(.inline)
                     }
                     .modifier(TabContentSizeClass())
                 },
