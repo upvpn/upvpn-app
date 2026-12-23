@@ -45,6 +45,7 @@ import app.upvpn.upvpn.ui.screens.LocationScreen
 import app.upvpn.upvpn.ui.screens.PlanScreen
 import app.upvpn.upvpn.ui.screens.SettingsScreen
 import app.upvpn.upvpn.ui.screens.SignInScreen
+import app.upvpn.upvpn.ui.screens.VPNSettingsScreen
 import app.upvpn.upvpn.ui.screens.WebViewScreen
 import app.upvpn.upvpn.ui.state.DedicatedStoreEvent
 import app.upvpn.upvpn.ui.state.SignInState
@@ -56,6 +57,7 @@ import app.upvpn.upvpn.ui.viewmodels.BillingViewModel
 import app.upvpn.upvpn.ui.viewmodels.HomeViewModel
 import app.upvpn.upvpn.ui.viewmodels.LocationViewModel
 import app.upvpn.upvpn.ui.viewmodels.PlanViewModel
+import app.upvpn.upvpn.ui.viewmodels.SettingsViewModel
 import app.upvpn.upvpn.util.getActivityOrNull
 
 enum class VPNScreen() {
@@ -67,6 +69,8 @@ enum class VPNScreen() {
     AvailableServers,
     Location,
     Settings,
+    // settings of the VPN, reached from Settings (the account)
+    VPNSettings,
     Help,
     Plan,
     // a web page (pricing calculator, FAQ, ...) shown inside the app
@@ -483,6 +487,26 @@ fun VPNApp(
                     signOutUiState.value.signOutState,
                     authViewModel::onSignOutClick,
                     navigateTo = { screen -> navController.navigate(screen.name) },
+                )
+            }
+        }
+
+        composable(route = VPNScreen.VPNSettings.name) {
+            val settingsVM: SettingsViewModel = viewModel(factory = VPNAppViewModelProvider.Factory)
+            val endpointIpVersion = settingsVM.endpointIpVersion.collectAsStateWithLifecycle()
+
+            VPNLayout(
+                windowSize = windowSize,
+                currentVPNScreen = currentVPNScreen,
+                onNavItemPressed = { screen ->
+                    navController.navigate(screen.name)
+                },
+                modifier = modifier,
+            ) {
+                VPNSettingsScreen(
+                    endpointIpVersion = endpointIpVersion.value,
+                    onEndpointIpVersionSelected = settingsVM::setEndpointIpVersion,
+                    navigateUp = { navController.navigateUp() },
                 )
             }
         }

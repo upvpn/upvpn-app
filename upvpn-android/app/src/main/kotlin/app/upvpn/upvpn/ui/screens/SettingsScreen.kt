@@ -250,6 +250,23 @@ fun AccountCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
+                        navigateTo(VPNScreen.VPNSettings)
+                    }
+                    .padding(horizontal = 15.dp)
+            ) {
+                Text(text = "VPN Settings", modifier = Modifier.padding(vertical = 10.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = "Go to VPN Settings",
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.45f))
+            Row(horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
                         navigateTo(VPNScreen.Help)
                     }
                     .padding(horizontal = 15.dp)

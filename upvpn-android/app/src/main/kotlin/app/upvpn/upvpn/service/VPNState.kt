@@ -2,10 +2,13 @@ package app.upvpn.upvpn.service
 
 import android.os.Parcelable
 import android.os.SystemClock
+import app.upvpn.upvpn.model.EndpointIpVersion
 import app.upvpn.upvpn.model.Location
 import app.upvpn.upvpn.model.ServerReady
 import app.upvpn.upvpn.model.VpnSessionStatus
 import com.wireguard.config.Config
+import com.wireguard.config.InetAddresses
+import com.wireguard.config.InetNetwork
 import com.wireguard.config.Interface
 import com.wireguard.config.Peer
 import kotlinx.parcelize.Parcelize
@@ -132,7 +135,8 @@ sealed class VPNOrchestratorState {
     // move state machine of orchestrator state forward only
     fun newStateFromUpdate(
         location: Location,
-        status: VpnSessionStatus
+        status: VpnSessionStatus,
+        endpointIpVersion: EndpointIpVersion
     ): VPNOrchestratorState? {
         return when (status) {
             is VpnSessionStatus.Accepted -> {
@@ -199,7 +203,7 @@ sealed class VPNOrchestratorState {
                         ServerReady(
                             location,
                             status.content,
-                            (this.interFace to status.content).toConfig()
+                            toConfig(this.interFace, status.content, endpointIpVersion)
                         )
                     }
 
@@ -207,7 +211,7 @@ sealed class VPNOrchestratorState {
                         ServerReady(
                             location,
                             status.content,
-                            (this.interFace to status.content).toConfig()
+                            toConfig(this.interFace, status.content, endpointIpVersion)
                         )
                     }
 
@@ -215,7 +219,7 @@ sealed class VPNOrchestratorState {
                         ServerReady(
                             location,
                             status.content,
-                            (this.interFace to status.content).toConfig()
+                            toConfig(this.interFace, status.content, endpointIpVersion)
                         )
                     }
 
@@ -230,10 +234,59 @@ sealed class VPNOrchestratorState {
 
 }
 
-fun Pair<Interface, ServerReady>.toConfig(): Config {
-    val (interFace, serverReady) = this
-    val peer = Peer.Builder()
-        .parseEndpoint(serverReady.ipv4Endpoint)
+const val DNS_IPV6 = "2606:4700:4700::1111"
+
+/**
+ * [interFace] with the IPv6 address of the device and the IPv6 resolver, for a session that
+ * has IPv6: without an address the IPv6 traffic routed to the tunnel has nowhere to go.
+ * Null for a session that has none, or whose address cannot be parsed.
+ */
+private fun interfaceWithIpv6(interFace: Interface, serverReady: ServerReady): Interface? {
+    val ipv6 = serverReady.ipv6 ?: return null
+    return try {
+        val builder = Interface.Builder()
+            .setKeyPair(interFace.keyPair)
+            .addAddresses(interFace.addresses)
+            .addAddress(InetNetwork.parse("${ipv6.deviceAddress}/128"))
+            .addDnsServers(interFace.dnsServers)
+            .addDnsServer(InetAddresses.parse(DNS_IPV6))
+            .addDnsSearchDomains(interFace.dnsSearchDomains)
+            .excludeApplications(interFace.excludedApplications)
+            .includeApplications(interFace.includedApplications)
+        if (interFace.mtu.isPresent) builder.setMtu(interFace.mtu.get())
+        if (interFace.listenPort.isPresent) builder.setListenPort(interFace.listenPort.get())
+        builder.build()
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/**
+ * [endpointIpVersion] is what the server is reached over. A session that has no IPv6 is
+ * reached over IPv4 whatever is asked for.
+ */
+fun toConfig(
+    interFace: Interface,
+    serverReady: ServerReady,
+    endpointIpVersion: EndpointIpVersion
+): Config {
+    val interfaceIpv6 = interfaceWithIpv6(interFace, serverReady)
+
+    val peerBuilder = Peer.Builder()
+    val ipv6Endpoint = serverReady.ipv6?.endpoint
+    val overIpv6 = interfaceIpv6 != null && ipv6Endpoint != null &&
+            endpointIpVersion == EndpointIpVersion.IPV6 &&
+            try {
+                peerBuilder.parseEndpoint(ipv6Endpoint)
+                true
+            } catch (e: Exception) {
+                false
+            }
+    if (!overIpv6) {
+        peerBuilder.parseEndpoint(serverReady.ipv4Endpoint)
+    }
+
+    val peer = peerBuilder
         .parsePublicKey(serverReady.publicKey)
         .parseAllowedIPs("0.0.0.0/0, ::0/0")
         .setPersistentKeepalive(25)
@@ -241,7 +294,7 @@ fun Pair<Interface, ServerReady>.toConfig(): Config {
         .build()
 
     return Config.Builder()
-        .setInterface(interFace)
+        .setInterface(interfaceIpv6 ?: interFace)
         .addPeer(peer)
         .build()
 }
