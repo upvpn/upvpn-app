@@ -8935,6 +8935,7 @@ dependencies = [
  "upvpn-server",
  "upvpn-types",
  "uuid",
+ "windows-registry 0.6.1",
  "windows-service",
  "windows-sys 0.61.2",
 ]

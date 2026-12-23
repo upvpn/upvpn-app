@@ -10,6 +10,7 @@ import { VpnStatusProvider } from "./context/VpnStatusContext";
 import { DedicatedServerProvider } from "./context/DedicatedServerContext";
 import Help from "./pages/Help";
 import Plan from "./pages/Plan";
+import Settings from "./pages/Settings";
 import DedicatedCatalog from "./pages/DedicatedCatalog";
 import Refer from "./pages/Refer";
 import { NotificationProvider } from "./context/NotificationContext";
@@ -32,6 +33,7 @@ function App() {
                         show a sheet over it */}
                       <Route element={<Shell />}>
                         <Route path="/" element={null} />
+                        <Route path="/settings" element={<Settings />} />
                         <Route path="/help" element={<Help />} />
                         <Route path="/plan" element={<Plan />} />
                         <Route

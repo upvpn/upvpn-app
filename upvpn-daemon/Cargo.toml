@@ -47,6 +47,8 @@ nix = { version = "0.32", features = ["user", "fs", "signal"] }
 [target.'cfg(windows)'.dependencies]
 # the version talpid-core has
 windows-service = "0.6.0"
+# to tell whether IPv6 is turned off, as talpid-core does: the version it has
+windows-registry = "0.6.1"
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"

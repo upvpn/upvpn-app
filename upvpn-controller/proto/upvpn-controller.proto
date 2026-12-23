@@ -27,6 +27,11 @@ service ControllerService {
     rpc GetNotifications(google.protobuf.Empty) returns (Notifications);
     rpc AckNotification(google.protobuf.StringValue) returns (google.protobuf.Empty);
 
+    // Settings
+    rpc GetSettings(google.protobuf.Empty) returns (Settings);
+    // changes the settings the update has, and answers with all of them as they are now
+    rpc UpdateSettings(SettingsUpdate) returns (Settings);
+
     // Events
     rpc WatchEvents(google.protobuf.Empty) returns (stream DaemonEvent);
 }
@@ -149,6 +154,22 @@ message Price {
     uint32 per_gb = 1;
     uint32 per_hour = 2;
     LocationTier tier = 3;
+}
+
+// IP version of the connection to the VPN server (the WireGuard endpoint)
+enum EndpointIpVersion {
+    IPV4 = 0;
+    IPV6 = 1;
+}
+
+// every setting: one that a daemon does not know of has its default
+message Settings {
+    EndpointIpVersion endpoint_ip_version = 1;
+}
+
+// those that are not set stay as they are
+message SettingsUpdate {
+    optional EndpointIpVersion endpoint_ip_version = 1;
 }
 
 message DaemonEvent {

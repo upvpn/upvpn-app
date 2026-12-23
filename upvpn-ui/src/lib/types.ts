@@ -129,3 +129,11 @@ export interface DedicatedOffering {
     dataAllowanceBytes: number;
     maxConnections: number;
 }
+
+// what the VPN server is reached over (the WireGuard endpoint)
+export type EndpointIpVersion = "ipv4" | "ipv6";
+
+// settings of the app, kept by the daemon
+export interface Settings {
+    endpointIpVersion: EndpointIpVersion;
+}

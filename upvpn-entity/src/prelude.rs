@@ -4,5 +4,6 @@ pub use super::account::Entity as Account;
 pub use super::api_address::Entity as ApiAddress;
 pub use super::device::Entity as Device;
 pub use super::recent_locations::Entity as RecentLocations;
+pub use super::setting::Entity as Setting;
 pub use super::token::Entity as Token;
 pub use super::vpn_session::Entity as VpnSession;

@@ -8,6 +8,7 @@ use upvpn_migration::DbErr;
 use upvpn_types::{
     location::Location,
     notification::Notification,
+    settings::{Settings, SettingsUpdate},
     upvpn_server::{Accepted, EndSession, NewSession, UserCredentials, VpnSessionStatus},
     vpn_session::VpnStatus,
 };
@@ -18,6 +19,7 @@ use crate::{
     controller::ControllerServerAndEventBroadcaster,
     device::{handler::DeviceHandler, storage::DeviceStorage, DeviceError},
     location_storage::LocationStorage,
+    settings::SettingsStorage,
     shutdown::Shutdown,
     state::DaemonState,
     vpn_session::{
@@ -40,6 +42,7 @@ pub struct Daemon {
     tunnel_state_machine_handle: TunnelStateMachineHandle,
     location_storage: LocationStorage,
     api_address_storage: ApiAddressStorage,
+    settings_storage: SettingsStorage,
     shutdown: Option<Shutdown>,
     /// request id of the new session the server is being asked for and has not answered yet
     requesting: Option<Uuid>,
@@ -75,6 +78,8 @@ pub enum DaemonCommand {
     GetVpnStatus(ResponseTx<VpnStatus, DaemonError>),
     GetNotifications(ResponseTx<Vec<Notification>, DaemonError>),
     AckNotification(ResponseTx<(), DaemonError>, String),
+    GetSettings(ResponseTx<Settings, DaemonError>),
+    UpdateSettings(ResponseTx<Settings, DaemonError>, SettingsUpdate),
 }
 
 pub type DaemonReceiver = tokio::sync::mpsc::UnboundedReceiver<DaemonEvent>;
@@ -195,6 +200,8 @@ impl Display for DaemonEvent {
                 DaemonCommand::GetVpnStatus(_) => "GetVpnStatus".into(),
                 DaemonCommand::GetNotifications(_) => "GetNotifications".into(),
                 DaemonCommand::AckNotification(_, id) => format!("AckNotification: {id}"),
+                DaemonCommand::GetSettings(_) => "GetSettings".into(),
+                DaemonCommand::UpdateSettings(_, update) => format!("UpdateSettings: {update:?}"),
             },
             DaemonEvent::NewSessionResult {
                 request_id, result, ..
@@ -246,6 +253,7 @@ impl Daemon {
         tunnel_state_machine_handle: TunnelStateMachineHandle,
         location_storage: LocationStorage,
         api_address_storage: ApiAddressStorage,
+        settings_storage: SettingsStorage,
         shutdown: Option<Shutdown>,
     ) -> Self {
         let (daemon_command_sender, daemon_receiver) = dc.destructure();
@@ -262,6 +270,7 @@ impl Daemon {
             tunnel_state_machine_handle,
             location_storage,
             api_address_storage,
+            settings_storage,
             shutdown,
             requesting: None,
         }
@@ -406,6 +415,14 @@ impl Daemon {
 
     async fn update_tunnel_on_new_status(&self, new_vpn_status: VpnStatus) {
         if let VpnStatus::ServerReady(_) = new_vpn_status {
+            // the resolvers of this session, ahead of its tunnel: the IPv6 one only for a
+            // session whose tunnel has IPv6
+            let dns = crate::tunnel::dns_addresses(self.vpn_session_storage.db()).await;
+            let (tx, _rx) = futures::channel::oneshot::channel();
+            self.send_tunnel_command(TunnelCommand::Dns(
+                talpid_dns::DnsConfig::from_addresses(&dns, &[]),
+                tx,
+            ));
             self.send_tunnel_command(TunnelCommand::Connect);
         }
     }
@@ -428,6 +445,8 @@ impl Daemon {
             DaemonCommand::GetVpnStatus(tx) => self.on_get_vpn_status(tx).await,
             DaemonCommand::GetNotifications(tx) => self.on_get_notifications(tx).await,
             DaemonCommand::AckNotification(tx, id) => self.on_ack_notification(tx, id).await,
+            DaemonCommand::GetSettings(tx) => self.on_get_settings(tx).await,
+            DaemonCommand::UpdateSettings(tx, update) => self.on_update_settings(tx, update).await,
         }
     }
 
@@ -478,9 +497,13 @@ impl Daemon {
         // before the record of the session: nothing is left behind if there is no device
         let device_unique_id = self.device_storage.get_device_unique_id().await?;
 
+        // what the server of this session is reached over: the setting as it is now, kept
+        // with the session, so that changing it applies to the next one
+        let endpoint_ip_version = self.settings_storage.get().await?.endpoint_ip_version;
+
         let request_id = self
             .vpn_session_storage
-            .new_session(location.clone())
+            .new_session(location.clone(), endpoint_ip_version)
             .await?;
 
         self.requesting = Some(request_id);
@@ -861,6 +884,31 @@ impl Daemon {
                 "on_recent_locations response",
             )
         });
+    }
+
+    async fn on_get_settings(&self, tx: ResponseTx<Settings, DaemonError>) {
+        let settings_storage = self.settings_storage.clone();
+        tokio::spawn(async move {
+            Self::oneshot_send(
+                tx,
+                settings_storage.get().await.map_err(DaemonError::DbErr),
+                "on_get_settings response",
+            )
+        });
+    }
+
+    // not in a task of its own: a session requested next reads what this one has written
+    async fn on_update_settings(
+        &self,
+        tx: ResponseTx<Settings, DaemonError>,
+        update: SettingsUpdate,
+    ) {
+        let result = self
+            .settings_storage
+            .update(update)
+            .await
+            .map_err(DaemonError::DbErr);
+        Self::oneshot_send(tx, result, "on_update_settings response");
     }
 
     fn send_tunnel_command(&self, command: TunnelCommand) {

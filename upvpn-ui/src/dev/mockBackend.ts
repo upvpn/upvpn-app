@@ -18,6 +18,7 @@ import {
     Location,
     LocationTier,
     Notification,
+    Settings,
     UserPlan,
     VpnStatus,
 } from "../lib/types";
@@ -157,6 +158,7 @@ export const installMockBackend = () => {
     const asked = new URLSearchParams(window.location.search);
 
     let signedIn = !asked.has("signed-out");
+    let settings: Settings = { endpointIpVersion: "ipv4" };
     let vpnStatus: VpnStatus = { type: "Disconnected" };
     let timers: ReturnType<typeof setTimeout>[] = [];
     let notifications: Notification[] = asked.has("notify")
@@ -269,6 +271,11 @@ export const installMockBackend = () => {
                     return asked.has("empty")
                         ? []
                         : LOCATIONS.filter((l) => RECENT.includes(l.code));
+                case "get_settings":
+                    return settings;
+                case "update_settings":
+                    settings = { ...settings, ...(args.update as Partial<Settings>) };
+                    return settings;
                 case "get_vpn_status":
                     return vpnStatus;
                 case "connect":

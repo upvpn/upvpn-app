@@ -4,7 +4,10 @@ use tokio::{sync::oneshot, task::JoinHandle};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 use tonic::{Request, Response, Status};
 use upvpn_controller::{
-    proto::{AccountInfo, Locations, Notifications, SignInRequest, SsoSignInRequest, VpnStatus},
+    proto::{
+        AccountInfo, Locations, Notifications, Settings, SettingsUpdate, SignInRequest,
+        SsoSignInRequest, VpnStatus,
+    },
     spawn_grpc_server, ControllerError, ControllerService,
 };
 use upvpn_migration::DbErr;
@@ -240,6 +243,32 @@ impl ControllerService for ControllerServiceImpl {
 
         self.wait_for_result(rx)
             .await?
+            .map(Response::new)
+            .map_err(map_daemon_error)
+    }
+
+    /// Settings
+    async fn get_settings(&self, _: Request<()>) -> ServiceResult<Settings> {
+        let (tx, rx) = oneshot::channel();
+        self.send_command_to_daemon(DaemonCommand::GetSettings(tx))?;
+
+        self.wait_for_result(rx)
+            .await?
+            .map(Settings::from)
+            .map(Response::new)
+            .map_err(map_daemon_error)
+    }
+
+    async fn update_settings(&self, update: Request<SettingsUpdate>) -> ServiceResult<Settings> {
+        let update = upvpn_types::settings::SettingsUpdate::try_from(update.into_inner())
+            .map_err(Status::invalid_argument)?;
+
+        let (tx, rx) = oneshot::channel();
+        self.send_command_to_daemon(DaemonCommand::UpdateSettings(tx, update))?;
+
+        self.wait_for_result(rx)
+            .await?
+            .map(Settings::from)
             .map(Response::new)
             .map_err(map_daemon_error)
     }

@@ -6,7 +6,7 @@ use console::style;
 
 use crate::commands::{
     connect::Connect, disconnect::Disconnect, error::CliError, locations::ListLocations,
-    sign_in::SignIn, sign_out::SignOut, status::Status,
+    settings::Settings, sign_in::SignIn, sign_out::SignOut, status::Status,
 };
 
 #[async_trait]
@@ -35,6 +35,8 @@ pub enum Commands {
     Connect(Connect),
     /// Disconnect VPN
     Disconnect(Disconnect),
+    /// Show or change settings
+    Settings(Settings),
 }
 
 impl Cli {
@@ -46,6 +48,7 @@ impl Cli {
             Commands::Connect(connect) => connect.run().await,
             Commands::Disconnect(disconnect) => disconnect.run().await,
             Commands::Status(status) => status.run().await,
+            Commands::Settings(settings) => settings.run().await,
         };
 
         match output {

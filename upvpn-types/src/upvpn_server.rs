@@ -1,6 +1,6 @@
 use std::{
     fmt::Display,
-    net::{Ipv4Addr, SocketAddr},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr},
 };
 
 use serde::{Deserialize, Serialize};
@@ -76,6 +76,43 @@ pub struct ServerReady {
     /// started with the v2 new session API has one.
     #[serde(default)]
     pub preshared_key: Option<String>,
+    /// IPv6 of the session, in addition to the IPv4 above. Absent when the session has none:
+    /// its server has no public IPv6 address.
+    ///
+    /// One that cannot be read is taken as absent: the session is then IPv4 only, as every
+    /// session was, in place of failing.
+    #[serde(default, deserialize_with = "ipv6_or_none")]
+    pub ipv6: Option<ServerReadyIpv6>,
+}
+
+fn ipv6_or_none<'de, D>(deserializer: D) -> Result<Option<ServerReadyIpv6>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Ipv6OrNot {
+        Ipv6(ServerReadyIpv6),
+        Not(serde::de::IgnoredAny),
+    }
+
+    Ok(match Option::<Ipv6OrNot>::deserialize(deserializer)? {
+        Some(Ipv6OrNot::Ipv6(ipv6)) => Some(ipv6),
+        Some(Ipv6OrNot::Not(_)) | None => None,
+    })
+}
+
+/// What is needed for IPv6 inside the tunnel (the two addresses) and to reach the server
+/// over IPv6 instead of IPv4 (the endpoint)
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerReadyIpv6 {
+    /// The server's WireGuard endpoint over IPv6: the same port as `ipv4_endpoint`
+    pub endpoint: SocketAddr,
+    /// The device's IPv6 address inside the tunnel, for its interface next to its IPv4 one
+    pub device_address: Ipv6Addr,
+    /// The server's IPv6 address inside the tunnel, as `private_ipv4` is its IPv4 one
+    pub server_address: Ipv6Addr,
 }
 
 impl std::fmt::Debug for ServerReady {
@@ -94,6 +131,7 @@ impl std::fmt::Debug for ServerReady {
                     "none"
                 },
             )
+            .field("ipv6", &self.ipv6)
             .finish()
     }
 }
@@ -304,6 +342,44 @@ mod tests {
             serde_json::from_str(&json).unwrap(),
             VpnSessionStatus::Accepted(_)
         ));
+    }
+
+    fn server_ready(ipv6: &str) -> ServerReady {
+        let json = format!(
+            r#"{{"type":"serverReady","content":{{"requestId":"{REQUEST_ID}","vpnSessionUuid":"{SESSION_ID}",
+            "publicKey":"pk","ipv4Endpoint":"203.0.113.7:45678","privateIpv4":"100.88.0.1"{ipv6}}}}}"#
+        );
+        let VpnSessionStatus::ServerReady(ready) = serde_json::from_str(&json).unwrap() else {
+            panic!("not server ready");
+        };
+        ready
+    }
+
+    #[test]
+    fn server_ready_has_ipv6_when_the_api_sends_all_of_it() {
+        let ready = server_ready(
+            r#","ipv6":{"endpoint":"[2a01:4f8:c17:1234::1]:45678",
+            "deviceAddress":"fd62:1f24:2ea5:1::6450:102","serverAddress":"fd62:1f24:2ea5:2::6458:1"}"#,
+        );
+        let ipv6 = ready.ipv6.expect("ipv6");
+        assert!(ipv6.endpoint.is_ipv6());
+        assert_eq!(ipv6.endpoint.port(), 45678);
+        assert_eq!(ipv6.device_address.to_string(), "fd62:1f24:2ea5:1::6450:102");
+
+        // none, null, or one that cannot be read: a session with IPv4 only, not a failure
+        assert_eq!(server_ready("").ipv6, None);
+        assert_eq!(server_ready(r#","ipv6":null"#).ipv6, None);
+        assert_eq!(
+            server_ready(r#","ipv6":{"endpoint":"[2a01:4f8::1]:45678"}"#).ipv6,
+            None
+        );
+        assert_eq!(
+            server_ready(
+                r#","ipv6":{"endpoint":"not an endpoint","deviceAddress":"fd62::1","serverAddress":"fd62::2"}"#
+            )
+            .ipv6,
+            None
+        );
     }
 
     #[test]

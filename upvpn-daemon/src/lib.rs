@@ -19,6 +19,7 @@ pub mod logging;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod runtime;
+pub mod settings;
 pub mod shutdown;
 pub mod state;
 #[cfg(windows)]
@@ -102,6 +103,7 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
     let token_storage = TokenStorage::new(db.connection());
     let device_storage = DeviceStorage::new(db.connection());
     let location_storage = LocationStorage::new(db.connection());
+    let settings_storage = settings::SettingsStorage::new(db.connection());
     let vpn_session_storage = VpnSessionStorage::new(db.connection());
 
     // Reclaim old sessions which were not gracefully ended completely
@@ -243,6 +245,7 @@ pub async fn create_daemon(shutdown_manager: &ShutdownManager) -> Result<Daemon,
         tunnel_state_machine_handle,
         location_storage,
         api_address_storage,
+        settings_storage,
         Some(shutdown_manager.new_shutdown()),
     ))
 }
