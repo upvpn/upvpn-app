@@ -8960,7 +8960,7 @@ dependencies = [
 
 [[package]]
 name = "upvpn-packages"
-version = "2.0.1"
+version = "2.1.0"
 
 [[package]]
 name = "upvpn-server"
