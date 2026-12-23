@@ -29,8 +29,8 @@ android {
         applicationId = "app.upvpn.upvpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 24
-        versionName = "u14"
+        versionCode = 25
+        versionName = "u15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
