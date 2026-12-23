@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useRef } from "react";
 import LocationContext, {
   LocationContextInterface,
 } from "../context/LocationContext";
@@ -20,7 +20,8 @@ import { isDedicatedLocation } from "../lib/dedicated";
 import HomeCard from "../components/HomeCard";
 import RecentLocations from "../components/RecentLocations";
 
-const LOCATIONS_REFRESH_MS = 5 * 60 * 1000;
+// locations are not asked for again sooner than this when the window is shown
+const LOCATIONS_REFRESH_MIN_MS = 60 * 1000;
 
 // What is between the panes: the VPN and the recent locations. It is shown as
 // long as the user is signed in, and loads what the panes and itself show.
@@ -50,15 +51,34 @@ function Home() {
     getVpnStatus();
   }, []);
 
-  // locations are loaded here for the sidebar too, and again from time to
-  // time: which are offered, their estimate and their price change
+  // locations are loaded here for the sidebar too, and again when the window
+  // is looked at again (from another app, the tray or sleep): which are
+  // offered, their estimate and their price change. Not on a timer: nobody
+  // sees them in a hidden window, and the sidebar has a button to refresh.
+  const locationsAskedAt = useRef(0);
   useEffect(() => {
     getLocations();
-    const interval = setInterval(
-      () => getLocations(true),
-      LOCATIONS_REFRESH_MS
-    );
-    return () => clearInterval(interval);
+    locationsAskedAt.current = Date.now();
+
+    const onShown = () => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      // both events come when the window is shown, and focus comes and goes
+      const now = Date.now();
+      if (now - locationsAskedAt.current < LOCATIONS_REFRESH_MIN_MS) {
+        return;
+      }
+      locationsAskedAt.current = now;
+      getLocations(true);
+    };
+    window.addEventListener("focus", onShown);
+    document.addEventListener("visibilitychange", onShown);
+
+    return () => {
+      window.removeEventListener("focus", onShown);
+      document.removeEventListener("visibilitychange", onShown);
+    };
   }, []);
 
   useEffect(() => {
