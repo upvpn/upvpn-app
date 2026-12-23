@@ -1,15 +1,13 @@
 import com.android.build.gradle.internal.cxx.configure.gradleLocalProperties
 import java.io.FileInputStream
 import java.util.Properties
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0"
-    id("com.google.devtools.ksp") version "2.3.6"
-    id("kotlin-parcelize")
-    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.parcelize")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val keystorePropertiesFile: File = rootProject.file("keystore.properties")
@@ -139,11 +137,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlin {
-        compilerOptions {
-            jvmTarget = JvmTarget.fromTarget("17")
-        }
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -153,6 +146,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+ksp {
+    // Room writes the schema of each database version here; keep the files in git
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

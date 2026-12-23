@@ -16,6 +16,7 @@ class MessageHandler<T : Any>(
 
     private var handlers: HashMap<KClass<out T>, (T) -> Unit> = HashMap()
 
+    @Suppress("UNCHECKED_CAST") // handlers are looked up by the class they were registered for
     fun <S : T> registerHandler(klass: KClass<S>, handler: (S) -> Unit) {
         handlers.put(klass) { handler(it as S) }
     }

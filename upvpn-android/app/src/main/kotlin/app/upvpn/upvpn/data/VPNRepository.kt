@@ -31,7 +31,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.map
 import com.github.michaelbull.result.mapError
-import com.github.michaelbull.result.onSuccess
+import com.github.michaelbull.result.onOk
 import com.wireguard.crypto.KeyPair
 import java.util.UUID
 
@@ -110,7 +110,7 @@ class DefaultVPNRepository(
             vpnApiService.addDevice(AddDeviceRequest(userCredentials, device.toDeviceInfo()))
                 .toResult().mapError { e -> e.message }
 
-        addDeviceResponse.onSuccess {
+        addDeviceResponse.onOk {
             val updatedDevice =
                 device.copy(ipv4Address = it.deviceAddresses.ipv4Address.hostAddress)
             vpnDatabase.withTransaction {
@@ -133,7 +133,7 @@ class DefaultVPNRepository(
         val addDeviceResponse =
             vpnApiService.ssoAddDevice(request).toResult().mapError { e -> e.message }
 
-        addDeviceResponse.onSuccess {
+        addDeviceResponse.onOk {
             val updatedDevice =
                 device.copy(ipv4Address = it.deviceAddresses.ipv4Address.hostAddress)
             vpnDatabase.withTransaction {

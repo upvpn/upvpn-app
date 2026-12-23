@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
@@ -36,12 +38,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -50,8 +54,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -63,8 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -304,7 +308,10 @@ fun SignInCard(
 
     if (showEmailSheet) {
         ModalBottomSheet(
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
             onDismissRequest = { showEmailSheet = false },
         ) {
             Column(
@@ -440,10 +447,30 @@ private fun EmailAuthForm(
 
         Spacer(modifier = Modifier.height(5.dp))
 
-        OutlinedTextField(
+        // The field owns the text; the view model follows it, and only takes it back when it
+        // clears the password after a sign in.
+        val passwordState = rememberTextFieldState(authUIState.password)
+        val currentPassword by rememberUpdatedState(authUIState.password)
+        val currentOnPasswordValueChange by rememberUpdatedState(onPasswordValueChange)
+
+        LaunchedEffect(passwordState) {
+            snapshotFlow { passwordState.text.toString() }.collect {
+                // not when nothing changed: a change of password resets the sign in state
+                if (it != currentPassword) {
+                    currentOnPasswordValueChange(it)
+                }
+            }
+        }
+
+        LaunchedEffect(authUIState.password) {
+            if (authUIState.password.isEmpty() && passwordState.text.isNotEmpty()) {
+                passwordState.clearText()
+            }
+        }
+
+        OutlinedSecureTextField(
+            state = passwordState,
             enabled = authUIState.signInState != SignInState.Submitting,
-            isError = false,
-            singleLine = true,
             label = {
                 Text(text = "Password")
             },
@@ -453,12 +480,15 @@ private fun EmailAuthForm(
                 autoCorrectEnabled = false,
                 imeAction = if (authUIState.authAction == AuthAction.SignUp) ImeAction.Next else ImeAction.Done
             ),
-            keyboardActions = KeyboardActions(onDone = {
-                onSubmit()
-            }),
-            value = authUIState.password,
-            onValueChange = onPasswordValueChange,
-            visualTransformation = if (authUIState.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            onKeyboardAction = { performDefaultAction ->
+                // Next moves on to the code field, Done submits
+                if (authUIState.authAction == AuthAction.SignUp) {
+                    performDefaultAction()
+                } else {
+                    onSubmit()
+                }
+            },
+            textObfuscationMode = if (authUIState.passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
             trailingIcon = {
                 val (icon, description) = when (authUIState.passwordVisible) {
                     true -> Icons.Filled.Visibility to "Password visible"

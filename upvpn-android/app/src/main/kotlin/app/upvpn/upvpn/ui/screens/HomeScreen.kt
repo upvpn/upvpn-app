@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,7 +102,7 @@ fun PreviewHomeScreen() {
             HomeUiState(),
             recentLocations = locations,
             connectPreVpnPermission = {},
-            connectPostVpnPermission = { _, _ -> {} },
+            connectPostVpnPermission = { _, _ -> },
             disconnect = {},
             onLocationSelectorClick = {},
             reloadLocations = {},
@@ -131,7 +130,7 @@ fun PreviewSmallHomeScreen() {
             HomeUiState(),
             recentLocations = locations,
             connectPreVpnPermission = {},
-            connectPostVpnPermission = { _, _ -> {} },
+            connectPostVpnPermission = { _, _ -> },
             disconnect = {},
             onLocationSelectorClick = {},
             reloadLocations = {},
@@ -159,7 +158,7 @@ fun PreviewHomeScreenCompactWidthMediumHeight() {
             HomeUiState(),
             recentLocations = locations,
             connectPreVpnPermission = {},
-            connectPostVpnPermission = { _, _ -> {} },
+            connectPostVpnPermission = { _, _ -> },
             disconnect = {},
             onLocationSelectorClick = {},
             reloadLocations = {},
@@ -188,7 +187,7 @@ fun PreviewHomeScreenMedium() {
                 HomeUiState(),
                 recentLocations = listOf<Location>().random(5),
                 connectPreVpnPermission = {},
-                connectPostVpnPermission = { _, _ -> {} },
+                connectPostVpnPermission = { _, _ -> },
                 disconnect = {},
                 onLocationSelectorClick = {},
                 reloadLocations = {},
@@ -222,7 +221,7 @@ fun PreviewHomeScreenLarge() {
             ),
             recentLocations = listOf<Location>().random(5),
             connectPreVpnPermission = {},
-            connectPostVpnPermission = { _, _ -> {} },
+            connectPostVpnPermission = { _, _ -> },
             disconnect = {},
             onLocationSelectorClick = {},
             reloadLocations = {},
@@ -519,7 +518,7 @@ fun HomeCardDivider(vpnUiState: VpnUiState) {
         when (vpnUiState) {
             is VpnUiState.Checking,
             is VpnUiState.Disconnecting,
-            is VpnUiState.Disconnected -> Divider(
+            is VpnUiState.Disconnected -> HorizontalDivider(
                 thickness = 2.dp,
                 color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.2f),
                 modifier = Modifier

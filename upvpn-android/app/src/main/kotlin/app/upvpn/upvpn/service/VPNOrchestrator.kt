@@ -25,7 +25,7 @@ import app.upvpn.upvpn.service.ipc.extensions.toOrchestratorMessage
 import app.upvpn.upvpn.service.ipc.extensions.toRequest
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
-import com.github.michaelbull.result.onFailure
+import com.github.michaelbull.result.onErr
 import com.wireguard.config.Interface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -295,7 +295,7 @@ class VPNOrchestrator(
         // setup tunnel
         // on failure end vpn session, set state to disconnected, send notification
         val result = vpnService.turnOnVPN(state.config)
-        result.onFailure {
+        result.onErr {
             // send in-app notification
             dispatchVpnNotification(it)
             onDisconnect(it)

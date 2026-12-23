@@ -8,8 +8,8 @@ import app.upvpn.upvpn.model.VpnSessionStatusRequest
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.getError
-import com.github.michaelbull.result.onFailure
-import com.github.michaelbull.result.onSuccess
+import com.github.michaelbull.result.onErr
+import com.github.michaelbull.result.onOk
 import kotlinx.coroutines.delay
 
 class VPNSessionWatcher(
@@ -33,21 +33,21 @@ class VPNSessionWatcher(
                 result
             }
 
-            status.onSuccess { block(it, isUnauthorized) }
+            status.onOk { block(it, isUnauthorized) }
             // if the status is end state break
-            status.onSuccess {
+            status.onOk {
                 if (it is VpnSessionStatus.ServerReady || it is VpnSessionStatus.Failed || it is VpnSessionStatus.Ended) {
                     done = true
                 }
             }
 
-            status.onSuccess {
+            status.onOk {
                 if (it is VpnSessionStatus.Failed || it is VpnSessionStatus.Ended) {
                     vpnDatabase.vpnSessionDao().deleteWithRequestId(request.requestId)
                 }
             }
 
-            result.onFailure { Log.i(tag, "Failed to get status in watcher $it") }
+            result.onErr { Log.i(tag, "Failed to get status in watcher $it") }
 
         }
         Log.i(tag, "watch ended")
