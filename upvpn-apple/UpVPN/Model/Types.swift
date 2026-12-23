@@ -112,6 +112,16 @@ struct ServerReady : Codable {
     var ipv4Endpoint: String // todo: native ipv4 data type
     var privateIpv4: String // todo: ip network address type
     var presharedKey: String?
+    // absent when the session has no IPv6: its server has no public IPv6 address
+    var ipv6: ServerReadyIpv6?
+}
+
+// IPv6 of a session, in addition to its IPv4: the addresses for IPv6 inside the tunnel
+// and the endpoint to reach the server over IPv6 instead of IPv4
+struct ServerReadyIpv6 : Codable {
+    var endpoint: String // "[address]:port", same port as ipv4Endpoint
+    var deviceAddress: String
+    var serverAddress: String
 }
 
 struct ClientConnected: Codable {

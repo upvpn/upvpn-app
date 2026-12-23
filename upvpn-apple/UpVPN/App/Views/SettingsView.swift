@@ -36,6 +36,10 @@ struct SettingsView: View {
                     }
                 }
 
+                NavigationLink("VPN Settings") {
+                    VPNSettingsView()
+                }
+
                 NavigationLink("Help") {
                     HelpView()
                 }

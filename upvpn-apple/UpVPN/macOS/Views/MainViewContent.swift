@@ -90,6 +90,16 @@ struct MainViewContent12: View {
                         showPlans.toggle()
                     }
 
+                    VStack(spacing: 6) {
+                        EndpointIpVersionPicker()
+                            .fixedSize()
+                        EndpointIpVersionHelp()
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 320)
+                    }
+
                     SignOutView()
 
                     VersionView()

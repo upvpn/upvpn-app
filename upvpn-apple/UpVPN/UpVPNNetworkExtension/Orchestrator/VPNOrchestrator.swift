@@ -64,6 +64,10 @@ actor VPNOrchestrator {
     // hence there is no error to show to user.
     private(set) var stopRequested = false
 
+    // What the server of the session in progress is reached over: the setting as it was
+    // when the session was started, so that changing it applies to the next session.
+    private var endpointIpVersion: EndpointIpVersion = .ipv4
+
     init(packetTunnelProvider: NEPacketTunnelProvider) {
         (commandStream, continuation) = AsyncStream.makeStream(
             of: Any.self,
@@ -180,6 +184,20 @@ actor VPNOrchestrator {
         }
 
         self.lastErrorAfterAccepted = nil
+
+        self.endpointIpVersion = SettingsStore.load().endpointIpVersion
+
+        // WireGuard reports a tunnel as up without reaching its server, hence a network with
+        // no IPv6 is refused here: before a server is asked for, and with what to do about it
+        if self.endpointIpVersion == .ipv6 {
+            if await !NetworkPath.supportsIPv6() {
+                return .failure(.invalid("This network has no IPv6. Change the server connection to IPv4 in VPN Settings and try again."))
+            }
+            // tunnel could have been asked to stop while the network was looked at
+            if self.stopRequested {
+                return .failure(.invalid("VPN was asked to stop"))
+            }
+        }
 
         let requestId = UUID()
         self.updateOrchestratorState(.requesting(requestId: requestId, location: location))
@@ -299,7 +317,20 @@ actor VPNOrchestrator {
     }
 
     func getRuntimeConfiguration() async -> String? {
-        await wgAdapterAsync.getRuntimeConfiguration()
+        guard let runtimeConfiguration = await wgAdapterAsync.getRuntimeConfiguration() else {
+            return nil
+        }
+
+        // WireGuard does not report the addresses and DNS servers of the interface, and the
+        // app knows of neither for IPv6 (they come with the session). Hence they are put
+        // ahead of what WireGuard reports, in its interface section, for the app to show.
+        guard case .connected(_, _, let tunnelConfiguration, _) = self.orchestratorState else {
+            return runtimeConfiguration
+        }
+        let addresses = tunnelConfiguration.interface.addresses.map { $0.stringRepresentation }.joined(separator: ",")
+        let dns = tunnelConfiguration.interface.dns.map { $0.stringRepresentation }.joined(separator: ",")
+
+        return "\(RuntimeConfigurationKey.addresses)=\(addresses)\n\(RuntimeConfigurationKey.dns)=\(dns)\n" + runtimeConfiguration
     }
 
     // only run by mainTask
@@ -325,12 +356,19 @@ actor VPNOrchestrator {
                 : OrchestratorError.invalid("Unavailable. Please try again or choose a different location.")
         }
 
-        let newOrchestratorState = self.orchestratorState.newStateFromUpdate(status: newStatus, location: location)
+        let newOrchestratorState = self.orchestratorState.newStateFromUpdate(status: newStatus,
+                                                                            location: location,
+                                                                            endpointIpVersion: self.endpointIpVersion)
 
         if let newOrchestratorState = newOrchestratorState {
             updateOrchestratorState(newOrchestratorState)
 
             if case .serverReady(_, _, let tunnelConfiguration) = newOrchestratorState {
+                // an IPv6 endpoint is written in brackets: "[address]:port"
+                if self.endpointIpVersion == .ipv6,
+                   tunnelConfiguration.peers.first?.endpoint?.stringRepresentation.hasPrefix("[") != true {
+                    os_log("session has no IPv6 that can be used, its server is reached over IPv4")
+                }
                 let result = await self.connect(tunnelConfiguration: tunnelConfiguration)
 
                 // if connect failed cleanup local and server state

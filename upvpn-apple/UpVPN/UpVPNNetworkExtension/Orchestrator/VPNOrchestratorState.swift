@@ -119,7 +119,7 @@ extension VPNOrchestratorState {
 
 
     // compute new state from server update, only move state forward
-    func newStateFromUpdate(status: VpnSessionStatus, location: Location) -> VPNOrchestratorState? {
+    func newStateFromUpdate(status: VpnSessionStatus, location: Location, endpointIpVersion: EndpointIpVersion) -> VPNOrchestratorState? {
         return switch status {
         case .accepted:
             switch self {
@@ -155,7 +155,8 @@ extension VPNOrchestratorState {
                     .serverReady(location: location,
                                  serverReady: serverReady,
                                  tunnelConfiguration: TunnelConfiguration.from(serverReady: serverReady,
-                                                                               interface: interface))
+                                                                               interface: interface,
+                                                                               endpointIpVersion: endpointIpVersion))
             case .serverReady:
                 self // no update
             default:
