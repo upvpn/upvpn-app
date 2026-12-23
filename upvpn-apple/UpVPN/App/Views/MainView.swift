@@ -86,6 +86,24 @@ struct MainView: View {
             Text(message)
         }
         .sheet(isPresented: $isPlanManagmentPresented) {
+            #if os(iOS)
+            // In a navigation container with a Done button: the plan list fills the sheet and
+            // is pull-to-refresh, so a pull down on it refreshes instead of dismissing the
+            // sheet. The navigation bar is outside the list, so it can be dragged to dismiss,
+            // and the button always works.
+            PlanSheetNavigation {
+                // refreshable so the plan can be reloaded after a purchase, as in settings
+                PlanManagement(isRefreshable: true)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                isPlanManagmentPresented = false
+                            }
+                        }
+                    }
+            }
+            #else
             // refreshable so the plan can be reloaded after a purchase, as in settings
             if #available(iOS 16, macOS 13, *) {
                 PlanManagement(isRefreshable: true)
@@ -107,6 +125,7 @@ struct MainView: View {
                     }
                     #endif
             }
+            #endif
         }
     }
 }
@@ -118,3 +137,20 @@ struct MainView: View {
         .environmentObject(LocationViewModel(dataRepository: DataRepository.shared, isDisconnected: {return true}))
 }
 
+#if os(iOS)
+/// A navigation container for the plan sheet: NavigationStack where available.
+private struct PlanSheetNavigation<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if #available(iOS 16, *) {
+            NavigationStack(root: content)
+                .presentationDragIndicator(.visible)
+                .presentationDetents([.large])
+        } else {
+            NavigationView(content: content)
+                .navigationViewStyle(.stack)
+        }
+    }
+}
+#endif
