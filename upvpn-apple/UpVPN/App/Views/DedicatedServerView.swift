@@ -123,7 +123,11 @@ struct DedicatedServersView: View {
             }
         }
         .refreshable {
-            await locationViewModel.refreshDedicatedServers()
+            // in a task of its own, which SwiftUI does not cancel with the refresh: a
+            // cancelled fetch would be reported as a failure to fetch the servers
+            await Task {
+                await locationViewModel.refreshDedicatedServers()
+            }.value
         }
         #if os(iOS)
         // pushed, from the toolbar and from the button when there are no servers

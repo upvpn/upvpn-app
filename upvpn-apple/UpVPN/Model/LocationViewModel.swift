@@ -13,7 +13,13 @@ class LocationViewModel: ObservableObject {
 
     private static var cannotChangeWhenInProgress = "A VPN session is active. End it to select a location."
 
-    @Published var locations: [Location] = []
+    @Published var locations: [Location] = [] {
+        didSet {
+            self.locationsByCode = Dictionary(self.locations.map { ($0.code, $0) },
+                                              uniquingKeysWith: { first, _ in first })
+        }
+    }
+    private var locationsByCode: [String: Location] = [:]
     // When location estimate changes we need a way to identify that
     // and update List view, hence last udpated serves as idenfitifier
     // for list views
@@ -68,6 +74,13 @@ class LocationViewModel: ObservableObject {
     /// A dedicated server that cannot be connected to is listed with the reason, never selected.
     private func canSelect(_ location: Location) -> Bool {
         !location.isDedicated || (self.dedicatedServer(for: location)?.isConnectable ?? false)
+    }
+
+    /// The location of the same code in the latest list, with its current estimate and
+    /// price; the given one when the list has none (a dedicated server, a location no
+    /// longer offered).
+    func latest(_ location: Location) -> Location {
+        self.locationsByCode[location.code] ?? location
     }
 
     func dedicatedServer(for location: Location) -> DedicatedServer? {
@@ -147,25 +160,40 @@ class LocationViewModel: ObservableObject {
     }
 
     func reload() {
-        self.loading = true
-        self.reloadDedicatedServers()
         Task {
-            let stream = await DataRepository.shared.getLocations()
-
-            for await locations in stream {
-                await MainActor.run {
-                    if !locations.isEmpty {
-                        self.locations = locations
-                        self.reconcileSelected()
-                        // upon fetching new locations
-                        self.updateRecents()
-                        self.locationsLastUpdated = Date()
-                        self.loading = false
-                    }
-                }
-            }
-            self.loading = false
+            await self.fetch()
         }
+    }
+
+    /// Returns once the locations and the dedicated servers are fetched, for pull to
+    /// refresh: the refresh indicator stays for as long as this is awaited.
+    func refresh() async {
+        // SwiftUI cancels the task of a refresh when the view goes away or is updated
+        // under it. A task of its own is not cancelled with it: a cancelled fetch would
+        // drop the locations of the API and report the dedicated servers as failed.
+        await Task {
+            await self.fetch()
+        }.value
+    }
+
+    private func fetch() async {
+        self.loading = true
+        async let dedicatedServers: Void = self.refreshDedicatedServers()
+
+        let stream = await DataRepository.shared.getLocations()
+        for await locations in stream {
+            if !locations.isEmpty {
+                self.locations = locations
+                self.reconcileSelected()
+                // upon fetching new locations
+                self.updateRecents()
+                self.locationsLastUpdated = Date()
+                self.loading = false
+            }
+        }
+        self.loading = false
+
+        await dedicatedServers
     }
 
     func reloadRecent() {
