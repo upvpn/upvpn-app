@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.net.Uri
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -331,6 +332,22 @@ fun VPNApp(
         isRefreshing = planIsRefreshing.value,
         refresh = { planVM.fetchPlan() })
 
+    // The items of the navigation bar are siblings, not a history: a tap on one leaves only
+    // the start destination under it, so that back goes home and then out of the app.
+    val navigateToTab: (VPNScreen) -> Unit = { screen ->
+        val startRoute = navController.graph.findStartDestination().route
+        // from a screen opened inside a tab, a tap on that tab goes back to its first screen
+        val poppedToTab = screen.name != startRoute &&
+                navController.popBackStack(screen.name, inclusive = false)
+        if (!poppedToTab) {
+            navController.navigate(screen.name) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     NavHost(navController = navController, startDestination = startDestination) {
         composable(route = VPNScreen.Login.name) {
             Box(
@@ -365,9 +382,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 HomeScreen(
@@ -395,9 +410,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 DedicatedServersScreen(
@@ -434,9 +447,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 AvailableServersScreen(
@@ -455,9 +466,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 LocationScreen(
@@ -476,9 +485,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 SettingsScreen(
@@ -498,9 +505,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 VPNSettingsScreen(
@@ -515,9 +520,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
 
@@ -539,9 +542,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
                 WebViewScreen(
@@ -556,9 +557,7 @@ fun VPNApp(
             VPNLayout(
                 windowSize = windowSize,
                 currentVPNScreen = currentVPNScreen,
-                onNavItemPressed = { screen ->
-                    navController.navigate(screen.name)
-                },
+                onNavItemPressed = navigateToTab,
                 modifier = modifier,
             ) {
 
