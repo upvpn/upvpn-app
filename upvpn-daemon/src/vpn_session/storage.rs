@@ -10,6 +10,7 @@ use upvpn_migration::{
 use upvpn_types::{
     location::Location,
     notification::{Notification, NotificationType},
+    settings::EndpointIpVersion,
     upvpn_server::{Accepted, VpnSessionStatus},
     vpn_session::VpnStatus,
 };
@@ -78,7 +79,16 @@ impl VpnSessionStorage {
         Self { db }
     }
 
-    pub async fn new_session(&self, location: Location) -> Result<Uuid, DbErr> {
+    pub fn db(&self) -> &DatabaseConnection {
+        &self.db
+    }
+
+    /// `endpoint_ip_version`: what the server of the session is to be reached over
+    pub async fn new_session(
+        &self,
+        location: Location,
+        endpoint_ip_version: EndpointIpVersion,
+    ) -> Result<Uuid, DbErr> {
         let request_id = Uuid::new_v4();
 
         let vpn_session = upvpn_entity::vpn_session::ActiveModel {
@@ -96,6 +106,10 @@ impl VpnSessionStorage {
             server_private_ipv4: Set(None),
             server_public_key: Set(None),
             server_preshared_key: Set(None),
+            server_ipv6_endpoint: Set(None),
+            device_ipv6_address: Set(None),
+            server_private_ipv6: Set(None),
+            endpoint_ip_version: Set(Some(endpoint_ip_version.as_str().to_owned())),
             requested_at: Set(Utc::now().to_rfc3339()),
             mark_for_deletion: Set(false),
         };
@@ -337,6 +351,13 @@ impl VpnSessionStorage {
                         Set(Some(server_ready.private_ipv4.to_string()));
                     vpn_session.server_public_key = Set(Some(server_ready.public_key));
                     vpn_session.server_preshared_key = Set(server_ready.preshared_key);
+                    if let Some(ipv6) = server_ready.ipv6 {
+                        vpn_session.server_ipv6_endpoint = Set(Some(ipv6.endpoint.to_string()));
+                        vpn_session.device_ipv6_address =
+                            Set(Some(ipv6.device_address.to_string()));
+                        vpn_session.server_private_ipv6 =
+                            Set(Some(ipv6.server_address.to_string()));
+                    }
 
                     vpn_session.update(&self.db).await?;
 
@@ -363,7 +384,16 @@ impl VpnSessionStorage {
     }
 
     fn message_from_error(&self, error_state: &ErrorState) -> String {
-        format!("{}", error_state.cause())
+        use talpid_types::tunnel::{ErrorStateCause, ParameterGenerationError};
+
+        match error_state.cause() {
+            // the one the user can do something about: said with what to do
+            ErrorStateCause::TunnelParameterError(
+                ParameterGenerationError::IpVersionUnavailable { .. },
+            ) => "This network has no IPv6. Change the server connection to IPv4 in VPN Settings and try again."
+                .to_owned(),
+            cause => format!("{cause}"),
+        }
     }
 
     // Process tunnel state transition to derive new state

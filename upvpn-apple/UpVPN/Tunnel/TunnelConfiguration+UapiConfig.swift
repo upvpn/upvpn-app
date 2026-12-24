@@ -43,6 +43,10 @@ extension TunnelConfiguration {
         var lines = uapiConfig.split(separator: "\n")
         lines.append("")
 
+        // of the session, from the network extension: what the base has is used without
+        var sessionAddresses = [IPAddressRange]()
+        var sessionDns = [DNSServer]()
+
         var parserState = ParserState.inInterfaceSection
         var attributes = [String: String]()
 
@@ -62,6 +66,10 @@ extension TunnelConfiguration {
                     let interface = try TunnelConfiguration.collate(interfaceAttributes: attributes)
                     guard interfaceConfiguration == nil else { throw ParseError.multipleInterfaces }
                     interfaceConfiguration = interface
+                    sessionAddresses = (attributes[RuntimeConfigurationKey.addresses] ?? "")
+                        .split(separator: ",").compactMap { IPAddressRange(from: String($0)) }
+                    sessionDns = (attributes[RuntimeConfigurationKey.dns] ?? "")
+                        .split(separator: ",").compactMap { DNSServer(from: String($0)) }
                     parserState = .inPeerSection
                 } else if parserState == .inPeerSection {
                     let peer = try TunnelConfiguration.collate(peerAttributes: attributes)
@@ -83,7 +91,7 @@ extension TunnelConfiguration {
                 attributes[key] = value
             }
 
-            let interfaceSectionKeys: Set<String> = ["private_key", "listen_port", "fwmark"]
+            let interfaceSectionKeys: Set<String> = ["private_key", "listen_port", "fwmark", RuntimeConfigurationKey.addresses, RuntimeConfigurationKey.dns]
             let peerSectionKeys: Set<String> = ["public_key", "preshared_key", "allowed_ip", "endpoint", "persistent_keepalive_interval", "last_handshake_time_sec", "last_handshake_time_nsec", "rx_bytes", "tx_bytes", "protocol_version"]
 
             if parserState == .inInterfaceSection {
@@ -104,8 +112,8 @@ extension TunnelConfiguration {
             throw ParseError.multiplePeersWithSamePublicKey
         }
 
-        interfaceConfiguration?.addresses = base?.interface.addresses ?? []
-        interfaceConfiguration?.dns = base?.interface.dns ?? []
+        interfaceConfiguration?.addresses = sessionAddresses.isEmpty ? (base?.interface.addresses ?? []) : sessionAddresses
+        interfaceConfiguration?.dns = sessionDns.isEmpty ? (base?.interface.dns ?? []) : sessionDns
         interfaceConfiguration?.dnsSearch = base?.interface.dnsSearch ?? []
         interfaceConfiguration?.mtu = base?.interface.mtu
 

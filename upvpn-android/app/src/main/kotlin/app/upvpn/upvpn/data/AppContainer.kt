@@ -27,6 +27,7 @@ interface AppContainer {
     val appScope: CoroutineScope
     val vpnRepository: VPNRepository
     val vpnSessionRepository: VPNSessionRepository
+    val settingsRepository: SettingsRepository
     val planRepository: PlanRepository
     val serviceConnectionManager: VPNServiceConnectionManager
     val vpnNotificationManager: VPNNotificationManager
@@ -95,6 +96,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val vpnSessionRepository: VPNSessionRepository by lazy {
         DefaultVPNSessionRepository(retrofitService, vpnDatabase)
+    }
+
+    override val settingsRepository: SettingsRepository by lazy {
+        DefaultSettingsRepository(vpnDatabase)
     }
 
     override val planRepository: PlanRepository by lazy {

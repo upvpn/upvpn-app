@@ -21,6 +21,7 @@ use commands::desktop_notification::send_desktop_notification;
 use commands::file_ops::{open_license, open_log_file};
 use commands::location::{locations, recent_locations};
 use commands::notification::{ack_notification, notifications};
+use commands::settings::{get_settings, update_settings};
 use commands::update::{check_update, download_update, install_update, PendingUpdate};
 use commands::version::current_app_version;
 use commands::vpn_session::{connect, disconnect, get_vpn_status};
@@ -72,6 +73,8 @@ fn main() {
             dedicated_servers,
             dedicated_server_catalog,
             dedicated_server_checkout,
+            get_settings,
+            update_settings,
         ])
         .plugin(
             tauri_plugin_log::Builder::default()

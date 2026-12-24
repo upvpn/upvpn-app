@@ -172,6 +172,14 @@ function AccountPane() {
           <button
             type="button"
             className="group-row"
+            onClick={() => navigate("/settings")}
+          >
+            <span>VPN Settings</span>
+            <Chevron />
+          </button>
+          <button
+            type="button"
+            className="group-row"
             onClick={() => navigate("/help")}
           >
             <span>Help</span>

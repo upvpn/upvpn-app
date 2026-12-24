@@ -37,6 +37,8 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import com.github.michaelbull.result.fold
+import com.github.michaelbull.result.onErr
+import com.github.michaelbull.result.onOk
 import com.github.michaelbull.result.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -246,7 +248,7 @@ class BillingViewModel(
                 }
                 // subscribed: drop the yearly selection, its card is gone once the plan is a
                 // subscription; a prepaid selection stays since that chip is still for sale
-                if (purchases.any { it.products.contains(yearlyProductId) }) {
+                if (purchases.any { it.productIds.contains(yearlyProductId) }) {
                     _selectedProduct.update { null }
                 }
 
@@ -550,7 +552,7 @@ class BillingViewModel(
         if (result.billingResult.responseCode == BillingResponseCode.OK) {
             ownedSubscriptionIds = result.purchasesList
                 .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                .flatMap { it.products }
+                .flatMap { it.productIds }
                 .toSet()
         }
     }
@@ -725,7 +727,7 @@ class BillingViewModel(
 
     private fun onDedicatedPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>) {
         val dedicatedPurchases = purchases.filter { purchase ->
-            purchase.products.any { isPlanProduct(it).not() }
+            purchase.productIds.any { isPlanProduct(it).not() }
         }
         val isPurchasing = _dedicatedStoreState.value.isPurchasing
 
@@ -764,7 +766,7 @@ class BillingViewModel(
                 pending = true
                 continue
             }
-            for (productId in purchase.products.filterNot(::isPlanProduct)) {
+            for (productId in purchase.productIds.filterNot(::isPlanProduct)) {
                 val type = dedicatedProducts[productId]?.productType
                 if (type == null) {
                     typeUnknown = true
@@ -831,11 +833,10 @@ class BillingViewModel(
                     ) {
                         continue
                     }
-                    for (productId in purchase.products.filterNot(::isPlanProduct)) {
-                        postDedicatedPurchase(productId, purchase, type).fold(
-                            success = { posted = true },
-                            failure = { Log.i(tag, "dedicated purchase not posted: $it") }
-                        )
+                    for (productId in purchase.productIds.filterNot(::isPlanProduct)) {
+                        postDedicatedPurchase(productId, purchase, type)
+                            .onOk { posted = true }
+                            .onErr { Log.i(tag, "dedicated purchase not posted: $it") }
                     }
                 }
             }
@@ -853,3 +854,7 @@ class BillingViewModel(
         billingClient?.endConnection()
     }
 }
+
+/** Ids of the products of a purchase; `Purchase.products` is deprecated for `productsList`. */
+private val Purchase.productIds: List<String>
+    get() = productsList.map { it.productId }

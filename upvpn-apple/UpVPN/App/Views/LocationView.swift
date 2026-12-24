@@ -14,6 +14,11 @@ struct LocationView: View {
     @EnvironmentObject var locationViewModel: LocationViewModel
 
     var body: some View {
+        // The location as last fetched, not the one this row was made with: locations
+        // are equal when their codes are, so SwiftUI takes a list of locations whose
+        // estimates changed for an unchanged one and does not make its rows again.
+        // The view model is observed, so this body runs again when locations are updated.
+        let location = locationViewModel.latest(self.location)
         HStack(spacing: 15) {
             FlagImage(countryCode: location.countryCode)
             Text(location.displayText())

@@ -20,6 +20,12 @@ pub struct Model {
     pub server_private_ipv4: Option<String>,
     pub server_public_key: Option<String>,
     pub server_preshared_key: Option<String>,
+    /// IPv6 of the session: all three or none
+    pub server_ipv6_endpoint: Option<String>,
+    pub device_ipv6_address: Option<String>,
+    pub server_private_ipv6: Option<String>,
+    /// What the server is reached over: the setting as it was when the session was requested
+    pub endpoint_ip_version: Option<String>,
     pub requested_at: String,
     pub mark_for_deletion: bool,
 }

@@ -9,6 +9,7 @@ import app.upvpn.upvpn.ui.viewmodels.BillingViewModel
 import app.upvpn.upvpn.ui.viewmodels.HomeViewModel
 import app.upvpn.upvpn.ui.viewmodels.LocationViewModel
 import app.upvpn.upvpn.ui.viewmodels.PlanViewModel
+import app.upvpn.upvpn.ui.viewmodels.SettingsViewModel
 
 object VPNAppViewModelProvider {
     val Factory = viewModelFactory {
@@ -42,6 +43,12 @@ object VPNAppViewModelProvider {
             val application =
                 (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as VPNApplication)
             PlanViewModel(application.container.planRepository)
+        }
+
+        initializer {
+            val application =
+                (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as VPNApplication)
+            SettingsViewModel(application.container.settingsRepository)
         }
 
         initializer {

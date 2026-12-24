@@ -14,11 +14,10 @@ import app.upvpn.upvpn.network.VPNApiService
 import app.upvpn.upvpn.network.retryOnClientException
 import app.upvpn.upvpn.network.toResult
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.map
 import com.github.michaelbull.result.mapError
-import com.github.michaelbull.result.onFailure
-import com.github.michaelbull.result.onSuccess
+import com.github.michaelbull.result.onErr
+import com.github.michaelbull.result.onOk
 import com.wireguard.config.InetAddresses
 import com.wireguard.config.InetNetwork
 import com.wireguard.config.Interface
@@ -123,7 +122,7 @@ class DefaultVPNSessionRepository(
             // vpn session update arrives from network
             onConnectResponseCallback(response)
 
-            response.onSuccess { (accepted, _) ->
+            response.onOk { (accepted, _) ->
                 // start vpn session watch, as a child so that it cannot outlive
                 // cancellation of this session
                 launch {
@@ -138,7 +137,7 @@ class DefaultVPNSessionRepository(
                 }
             }
 
-            response.onFailure {
+            response.onErr {
                 // the server may have accepted the session though no answer came back: kept
                 // and marked, so that the reclaimer ends it before the next session if
                 // ending it now fails or is cut short
@@ -182,26 +181,23 @@ class DefaultVPNSessionRepository(
                     vpnApiService.endVpnSession(request).toResult()
                 }
 
-                apiResult.fold(
-                    success = {
-                        vpnSession?.let {
-                            vpnDatabase.vpnSessionDao().delete(it)
+                apiResult.onOk {
+                    vpnSession?.let {
+                        vpnDatabase.vpnSessionDao().delete(it)
+                    }
+                }.onErr {
+                    if (it.errorType == "not_found") {
+                        vpnSession?.let { vpnSession ->
+                            vpnDatabase.vpnSessionDao().delete(vpnSession)
                         }
-                    },
-                    failure = { it ->
-                        if (it.errorType == "not_found") {
-                            vpnSession?.let { vpnSession ->
-                                vpnDatabase.vpnSessionDao().delete(vpnSession)
-                            }
-                        } else {
-                            // only this one: a session that started meanwhile is not
-                            // this one's to end
-                            vpnSession?.let {
-                                vpnDatabase.vpnSessionDao().markForDeletion(requestId)
-                            }
+                    } else {
+                        // only this one: a session that started meanwhile is not
+                        // this one's to end
+                        vpnSession?.let {
+                            vpnDatabase.vpnSessionDao().markForDeletion(requestId)
                         }
                     }
-                )
+                }
 
                 Log.i(tag, "End session response: $apiResult")
             }

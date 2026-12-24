@@ -11,7 +11,7 @@ import kotlinx.parcelize.RawValue
 import java.util.UUID
 
 @Parcelize
-sealed class OrchestratorMessage() : Parcelable {
+sealed class OrchestratorMessage : Parcelable {
     // requestId identifies the connect request a message was produced for
     data class ConnectResponse(
         val requestId: UUID,

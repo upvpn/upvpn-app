@@ -1,6 +1,8 @@
 package app.upvpn.upvpn.service.client
 
 import android.annotation.SuppressLint
+import app.upvpn.upvpn.service.WG_CONFIG_ADDRESSES
+import app.upvpn.upvpn.service.WG_CONFIG_DNS_SERVERS
 import app.upvpn.upvpn.service.ipc.Event
 import app.upvpn.upvpn.service.ipc.MessageHandler
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,8 @@ import kotlinx.coroutines.flow.update
 data class WgConfigKV(val interfaze: Map<String, String>, val peer: Map<String, String>)
 
 private val interfaceKeys = mapOf(
+    WG_CONFIG_ADDRESSES to "Addresses",
+    WG_CONFIG_DNS_SERVERS to "DNS Servers",
     "listen_port" to "Listen Port",
     "fwmark" to "fmark"
 )
@@ -86,8 +90,10 @@ fun wgConfigKVFromString(config: String): WgConfigKV {
             peerKeys
         ).toMutableMap()
 
-    // todo: update this when these are configurable
-    interfaceMap["DNS Servers"] = "1.1.1.1"
+    // from a service that does not send them
+    if ("DNS Servers" !in interfaceMap) {
+        interfaceMap["DNS Servers"] = "1.1.1.1"
+    }
 
     return WgConfigKV(interfaceMap, peerMap)
 }

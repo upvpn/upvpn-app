@@ -223,14 +223,27 @@ data class ServerReady(
     val ipv4Endpoint: String, // TODO: socketaddr
     @Serializable(with = Inet4AddressSerializer::class)
     val privateIpv4: java.net.Inet4Address,
-    val presharedKey: String? = null
+    val presharedKey: String? = null,
+    // absent when the session has no IPv6: its server has no public IPv6 address
+    val ipv6: ServerReadyIpv6? = null
 ) {
     // what a log line prints: the preshared key is a secret and is never in it
     override fun toString(): String =
         "ServerReady(requestId=$requestId, vpnSessionUuid=$vpnSessionUuid, publicKey=$publicKey, " +
                 "ipv4Endpoint=$ipv4Endpoint, privateIpv4=$privateIpv4, " +
-                "presharedKey=${if (presharedKey == null) "none" else "set"})"
+                "presharedKey=${if (presharedKey == null) "none" else "set"}, ipv6=$ipv6)"
 }
+
+/**
+ * IPv6 of a session, in addition to its IPv4: the addresses for IPv6 inside the tunnel and
+ * the endpoint to reach the server over IPv6 instead of IPv4.
+ */
+@Serializable
+data class ServerReadyIpv6(
+    val endpoint: String, // "[address]:port", same port as ipv4Endpoint
+    val deviceAddress: String,
+    val serverAddress: String
+)
 
 @Serializable
 data class Ended(

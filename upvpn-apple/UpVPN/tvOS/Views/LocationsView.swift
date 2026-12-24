@@ -66,7 +66,7 @@ struct LocationsView: View {
         .scrollClipDisabled()
         .searchable(text: $search, placement: .automatic)
         .refreshable {
-            locationViewModel.reload()
+            await locationViewModel.refresh()
         }
         .onAppear {
             locationViewModel.reload()

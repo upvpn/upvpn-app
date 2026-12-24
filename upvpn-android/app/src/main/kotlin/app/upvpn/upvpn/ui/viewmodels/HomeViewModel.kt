@@ -50,6 +50,10 @@ class HomeViewModel(
     // Tracks when VPN connected (SystemClock.elapsedRealtime() value from VPNState.Connected)
     private var connectedStartTime: Long? = null
 
+    // state of the VPN as the service last reported it
+    @Volatile
+    private var serviceVpnState: VPNState? = null
+
     init {
         getUpdates()
     }
@@ -64,6 +68,7 @@ class HomeViewModel(
                 }.collect { vpnState ->
                     when (vpnState) {
                         is VPNState -> {
+                            serviceVpnState = vpnState
                             _uiState.update { value -> value.copy(vpnUiState = vpnState.toVPNUiState()) }
                             checkForReviewOpportunity(vpnState)
                         }
@@ -79,7 +84,21 @@ class HomeViewModel(
                     vpnServiceClient.vpnInAppNotificationManager.vpnNotificationFlow
                 }
                 .collect { newVpnNotifications ->
+                    val hasNew = (newVpnNotifications - _vpnNotificationState.value).isNotEmpty()
                     _vpnNotificationState.update { newVpnNotifications }
+
+                    // The service refused a connect request (e.g. a network with no IPv6 when
+                    // its server is to be reached over IPv6): it tells why and stays
+                    // disconnected, so no state arrives to end the requesting shown here.
+                    if (hasNew && serviceVpnState is VPNState.Disconnected) {
+                        _uiState.update { value ->
+                            if (value.vpnUiState is VpnUiState.Requesting) {
+                                value.copy(vpnUiState = VpnUiState.Disconnected)
+                            } else {
+                                value
+                            }
+                        }
+                    }
                 }
         }
 

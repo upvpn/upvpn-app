@@ -56,11 +56,10 @@ struct PlanView: View {
     @ViewBuilder
     private var planSections: some View {
         #if os(macOS)
-        Form {
+        // grouped where available (macOS 13+), a List on macOS 12: see GroupedForm
+        GroupedForm {
             sections
         }
-        // grouped where available (macOS 13+), see SettingsView
-        .modifier(FormModifier())
         #else
         List {
             sections

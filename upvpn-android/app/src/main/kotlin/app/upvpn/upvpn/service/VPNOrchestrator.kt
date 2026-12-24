@@ -9,6 +9,7 @@ import app.upvpn.upvpn.BuildConfig
 import app.upvpn.upvpn.data.AppContainer
 import app.upvpn.upvpn.data.DefaultAppContainer
 import app.upvpn.upvpn.model.Accepted
+import app.upvpn.upvpn.model.EndpointIpVersion
 import app.upvpn.upvpn.model.Location
 import app.upvpn.upvpn.model.VPNNotification
 import app.upvpn.upvpn.model.VpnSessionStatus
@@ -24,7 +25,7 @@ import app.upvpn.upvpn.service.ipc.extensions.toOrchestratorMessage
 import app.upvpn.upvpn.service.ipc.extensions.toRequest
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.fold
-import com.github.michaelbull.result.onFailure
+import com.github.michaelbull.result.onErr
 import com.wireguard.config.Interface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +35,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.UUID
+
+// keys added to the interface of the runtime configuration sent to clients (Event.WgConfig)
+const val WG_CONFIG_ADDRESSES = "upvpn_addresses"
+const val WG_CONFIG_DNS_SERVERS = "upvpn_dns_servers"
 
 class VPNOrchestrator(
     private val vpnService: VPNService,
@@ -52,6 +57,11 @@ class VPNOrchestrator(
     private val vpnSessionRepository = appContainer.vpnSessionRepository
     private val endVpnSessionScope = appContainer.appScope
     private val vpnNotificationManager = appContainer.vpnNotificationManager
+    private val settingsRepository = appContainer.settingsRepository
+
+    // What the server of the session in progress is reached over: the setting as it was when
+    // the session was requested, so that changing it applies to the next session.
+    private var endpointIpVersion = EndpointIpVersion.DEFAULT
     private var wgConfigJob: Job? = null
 
     // request ID of the most recent connect request, messages produced for
@@ -123,12 +133,23 @@ class VPNOrchestrator(
         if (VpnService.prepare(vpnService) != null) {
             dispatchVpnNotification("No VPN permission")
             return
-        } else {
-            vpnService.startForeground(
-                VPNNotificationManager.SESSION_NOTIFICATION_ID,
-                vpnOrchestratorState.toVPNState().toNotification(vpnService)
-            )
         }
+
+        endpointIpVersion = runBlocking { settingsRepository.endpointIpVersion() }
+
+        // WireGuard reports a tunnel as up without reaching its server, hence a network with
+        // no IPv6 is refused here: before a server is asked for, and with what to do about it
+        if (endpointIpVersion == EndpointIpVersion.IPV6 && !networkHasIpv6(vpnService)) {
+            dispatchVpnNotification(
+                "This network has no IPv6. Change the server connection to IPv4 in VPN Settings and try again."
+            )
+            return
+        }
+
+        vpnService.startForeground(
+            VPNNotificationManager.SESSION_NOTIFICATION_ID,
+            vpnOrchestratorState.toVPNState().toNotification(vpnService)
+        )
 
         // update state & send event
         val requestId = UUID.randomUUID()
@@ -229,7 +250,7 @@ class VPNOrchestrator(
             return
         }
 
-        val newOrchestratorState = vpnOrchestratorState.newStateFromUpdate(location, status)
+        val newOrchestratorState = vpnOrchestratorState.newStateFromUpdate(location, status, endpointIpVersion)
 
         if (newOrchestratorState != null) {
             // update state and notify clients
@@ -237,6 +258,9 @@ class VPNOrchestrator(
 
             when (newOrchestratorState) {
                 is VPNOrchestratorState.ServerReady -> {
+                    if (endpointIpVersion == EndpointIpVersion.IPV6 && status is VpnSessionStatus.ServerReady && status.content.ipv6 == null) {
+                        Log.i(tag, "session has no IPv6, its server is reached over IPv4")
+                    }
                     // Begin setting up VPN connection
                     turnOnVPN(newOrchestratorState)
                 }
@@ -271,7 +295,7 @@ class VPNOrchestrator(
         // setup tunnel
         // on failure end vpn session, set state to disconnected, send notification
         val result = vpnService.turnOnVPN(state.config)
-        result.onFailure {
+        result.onErr {
             // send in-app notification
             dispatchVpnNotification(it)
             onDisconnect(it)
@@ -352,7 +376,19 @@ class VPNOrchestrator(
 
     private fun onGetAndPublishWGConfig() {
         if (listeners.isNotEmpty()) {
-            val config = vpnService.getWgConfig()
+            // WireGuard does not report the addresses and DNS servers of the interface:
+            // added here for the client to show, as they are for the session in progress
+            val config = vpnService.getWgConfig()?.let { wgConfig ->
+                val state = vpnOrchestratorState
+                if (state is VPNOrchestratorState.Connected) {
+                    val interFace = state.config.`interface`
+                    val addresses = interFace.addresses.joinToString(", ")
+                    val dnsServers = interFace.dnsServers.mapNotNull { it.hostAddress }.joinToString(", ")
+                    "$WG_CONFIG_ADDRESSES=$addresses\n$WG_CONFIG_DNS_SERVERS=$dnsServers\n$wgConfig"
+                } else {
+                    wgConfig
+                }
+            }
             dispatchEvent(Event.WgConfig(config))
         }
     }

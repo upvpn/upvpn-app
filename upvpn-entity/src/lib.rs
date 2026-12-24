@@ -6,6 +6,7 @@ pub mod account;
 pub mod api_address;
 pub mod device;
 pub mod recent_locations;
+pub mod setting;
 pub mod token;
 pub mod vpn_session;
 

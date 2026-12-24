@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -38,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -97,7 +97,7 @@ fun SettingsScreen(
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = {
+        CenterAlignedTopAppBar(title = {
             AccountAndSettingsHeader()
         })
     }) { innerPadding ->
@@ -155,7 +155,6 @@ fun AccountAndSettingsHeader() {
     Text(
         "Account",
         style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -241,6 +240,23 @@ fun AccountCard(
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForwardIos,
                     contentDescription = "Your plan",
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.45f))
+            Row(horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        navigateTo(VPNScreen.VPNSettings)
+                    }
+                    .padding(horizontal = 15.dp)
+            ) {
+                Text(text = "VPN Settings", modifier = Modifier.padding(vertical = 10.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = "Go to VPN Settings",
                     modifier = Modifier.size(15.dp)
                 )
             }

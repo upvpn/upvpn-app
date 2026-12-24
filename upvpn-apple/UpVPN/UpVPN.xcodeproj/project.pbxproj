@@ -32,7 +32,9 @@
 		A33336B82C463394004D8C8E /* FileManager+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336B52C463394004D8C8E /* FileManager+Extension.swift */; };
 		A33336B92C463394004D8C8E /* FileManager+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336B52C463394004D8C8E /* FileManager+Extension.swift */; };
 		A33336BB2C464079004D8C8E /* ErrorNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BA2C464079004D8C8E /* ErrorNotifier.swift */; };
+		F733C4949AC16581784BF29D /* NetworkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6233DACB89D5EB9B84E60C /* NetworkPath.swift */; };
 		A33336BC2C464079004D8C8E /* ErrorNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BA2C464079004D8C8E /* ErrorNotifier.swift */; };
+		661D3B2960363196078E3496 /* NetworkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6233DACB89D5EB9B84E60C /* NetworkPath.swift */; };
 		A33336BE2C475E2C004D8C8E /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BD2C475E2C004D8C8E /* Keychain.swift */; };
 		A33336BF2C475E2C004D8C8E /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BD2C475E2C004D8C8E /* Keychain.swift */; };
 		A33336C02C475E2C004D8C8E /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BD2C475E2C004D8C8E /* Keychain.swift */; };
@@ -146,6 +148,7 @@
 		A361CA492C94D04A00EB2CA3 /* UserStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A391D9892C4919FA0008D23F /* UserStore.swift */; };
 		A361CA4A2C94D04A00EB2CA3 /* StoreError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A391D98E2C4939F90008D23F /* StoreError.swift */; };
 		A361CA4B2C94D04A00EB2CA3 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763722C521EF80088D5F5 /* LocationStore.swift */; };
+		EA0D769D3001EBDBC8598F7C /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48646754BDA230262989DB81 /* SettingsStore.swift */; };
 		A361CA4C2C94D04A00EB2CA3 /* DataRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A391D9A62C4979080008D23F /* DataRepository.swift */; };
 		A361CA4D2C94D04A00EB2CA3 /* Request.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3422DCD2C3879FD00A3D867 /* Request.swift */; };
 		A361CA4E2C94D04A00EB2CA3 /* Response.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3422DD22C387A0600A3D867 /* Response.swift */; };
@@ -166,6 +169,7 @@
 		A361CA5D2C94D04A00EB2CA3 /* VPNOrchestrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3422DEB2C3E8D4700A3D867 /* VPNOrchestrator.swift */; };
 		A361CA5E2C94D04A00EB2CA3 /* VPNOrchestratorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763632C501B210088D5F5 /* VPNOrchestratorState.swift */; };
 		A361CA5F2C94D04A00EB2CA3 /* ErrorNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BA2C464079004D8C8E /* ErrorNotifier.swift */; };
+		226D4A3397A7921B3543D14C /* NetworkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6233DACB89D5EB9B84E60C /* NetworkPath.swift */; };
 		A361CA602C94D04A00EB2CA3 /* TunnelConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763662C509C0E0088D5F5 /* TunnelConfigurationExtension.swift */; };
 		A361CA612C94D04A00EB2CA3 /* WGAdapterAsync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3422DF12C3EA41100A3D867 /* WGAdapterAsync.swift */; };
 		A361CA632C94D06200EB2CA3 /* WireGuardKit in Frameworks */ = {isa = PBXBuildFile; productRef = A361CA622C94D06200EB2CA3 /* WireGuardKit */; };
@@ -185,6 +189,7 @@
 		A361CA732C94E6A600EB2CA3 /* UserStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A391D9892C4919FA0008D23F /* UserStore.swift */; };
 		A361CA742C94E6A600EB2CA3 /* StoreError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A391D98E2C4939F90008D23F /* StoreError.swift */; };
 		A361CA752C94E6A600EB2CA3 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763722C521EF80088D5F5 /* LocationStore.swift */; };
+		B132384CC4B60BF5304C507D /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48646754BDA230262989DB81 /* SettingsStore.swift */; };
 		A361CA762C94E6A600EB2CA3 /* Location.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3422DC72C3562B700A3D867 /* Location.swift */; };
 		A361CA772C94E6A600EB2CA3 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = A391D99E2C4968130008D23F /* Types.swift */; };
 		A361CA782C94E6C200EB2CA3 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33336BD2C475E2C004D8C8E /* Keychain.swift */; };
@@ -214,7 +219,9 @@
 		A365660B2C556FF500C2E748 /* LocationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365660A2C556FF500C2E748 /* LocationsView.swift */; };
 		A365660C2C556FF500C2E748 /* LocationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365660A2C556FF500C2E748 /* LocationsView.swift */; };
 		A365660E2C55700200C2E748 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365660D2C55700200C2E748 /* SettingsView.swift */; };
+		A753EFC959765539D7ABFBAC /* VPNSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34332BCA7EDECE33C77228F /* VPNSettingsView.swift */; };
 		A365660F2C55700200C2E748 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365660D2C55700200C2E748 /* SettingsView.swift */; };
+		43707B7F4FCFD7E96928CDEC /* VPNSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34332BCA7EDECE33C77228F /* VPNSettingsView.swift */; };
 		A36566112C55808D00C2E748 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A36566102C55808D00C2E748 /* LaunchScreen.storyboard */; };
 		A365664B2C56C66500C2E748 /* HomeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365664A2C56C66500C2E748 /* HomeCard.swift */; };
 		A365664C2C56C66500C2E748 /* HomeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365664A2C56C66500C2E748 /* HomeCard.swift */; };
@@ -233,6 +240,7 @@
 		A379AAE92C950D4B00BC55AA /* MainContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A379AAE72C950D1A00BC55AA /* MainContentView.swift */; };
 		A379AAEA2C950D7400BC55AA /* RuntimeConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A9F0F42C6E934300AF1490 /* RuntimeConfigurationView.swift */; };
 		A379AAEC2C950DB900BC55AA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A365660D2C55700200C2E748 /* SettingsView.swift */; };
+		BCD07D30A8D3D7A79CABB1EC /* VPNSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D34332BCA7EDECE33C77228F /* VPNSettingsView.swift */; };
 		A379AAEF2C950E2400BC55AA /* FlagImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A323FAED2C5842A700CF9D84 /* FlagImage.swift */; };
 		A379AAF02C950E4800BC55AA /* LocationsMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A21D8A2C87362E00600C2C /* LocationsMapView.swift */; };
 		A379AAF12C950E6F00BC55AA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A350DEDA2C25141200BA1BA6 /* ContentView.swift */; };
@@ -301,9 +309,13 @@
 		A3A763702C5196750088D5F5 /* VPNSessionReclaimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A7636F2C5196750088D5F5 /* VPNSessionReclaimer.swift */; };
 		A3A763712C5196750088D5F5 /* VPNSessionReclaimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A7636F2C5196750088D5F5 /* VPNSessionReclaimer.swift */; };
 		A3A763732C521EF80088D5F5 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763722C521EF80088D5F5 /* LocationStore.swift */; };
+		A59629BDA445C5F8BC463A2D /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48646754BDA230262989DB81 /* SettingsStore.swift */; };
 		A3A763742C521EF80088D5F5 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763722C521EF80088D5F5 /* LocationStore.swift */; };
+		777C99E83A8AD3CAB00A566C /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48646754BDA230262989DB81 /* SettingsStore.swift */; };
 		A3A763752C5223120088D5F5 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763722C521EF80088D5F5 /* LocationStore.swift */; };
+		E80BBCD3C83E7017E927A7B2 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48646754BDA230262989DB81 /* SettingsStore.swift */; };
 		A3A763762C5223130088D5F5 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A763722C521EF80088D5F5 /* LocationStore.swift */; };
+		7D01368C35FF6BC42952E9DD /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48646754BDA230262989DB81 /* SettingsStore.swift */; };
 		A3A7637B2C5225E00088D5F5 /* LocationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A7637A2C5225E00088D5F5 /* LocationViewModel.swift */; };
 		A3A7637C2C5225E00088D5F5 /* LocationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A7637A2C5225E00088D5F5 /* LocationViewModel.swift */; };
 		A3A9F0F12C6E6FEF00AF1490 /* MainViewContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A9F0F02C6E6FEF00AF1490 /* MainViewContent.swift */; };
@@ -473,6 +485,7 @@
 		A33336B42C45B0EA004D8C8E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A33336B52C463394004D8C8E /* FileManager+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FileManager+Extension.swift"; sourceTree = "<group>"; };
 		A33336BA2C464079004D8C8E /* ErrorNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorNotifier.swift; sourceTree = "<group>"; };
+		6E6233DACB89D5EB9B84E60C /* NetworkPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPath.swift; sourceTree = "<group>"; };
 		A33336BD2C475E2C004D8C8E /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		A33336C32C479C0E004D8C8E /* DeviceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceStore.swift; sourceTree = "<group>"; };
 		A33336C82C479D9F004D8C8E /* Device.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
@@ -537,6 +550,7 @@
 		A36566072C556EFE00C2E748 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		A365660A2C556FF500C2E748 /* LocationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationsView.swift; sourceTree = "<group>"; };
 		A365660D2C55700200C2E748 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		D34332BCA7EDECE33C77228F /* VPNSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNSettingsView.swift; sourceTree = "<group>"; };
 		A36566102C55808D00C2E748 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A365664A2C56C66500C2E748 /* HomeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCard.swift; sourceTree = "<group>"; };
 		A365664D2C56C67500C2E748 /* RecentLocationsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentLocationsCard.swift; sourceTree = "<group>"; };
@@ -561,6 +575,7 @@
 		A3A7636C2C51877B0088D5F5 /* VPNSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNSessionStore.swift; sourceTree = "<group>"; };
 		A3A7636F2C5196750088D5F5 /* VPNSessionReclaimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNSessionReclaimer.swift; sourceTree = "<group>"; };
 		A3A763722C521EF80088D5F5 /* LocationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationStore.swift; sourceTree = "<group>"; };
+		48646754BDA230262989DB81 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		A3A7637A2C5225E00088D5F5 /* LocationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationViewModel.swift; sourceTree = "<group>"; };
 		A3A9F0F02C6E6FEF00AF1490 /* MainViewContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewContent.swift; sourceTree = "<group>"; };
 		A3A9F0F22C6E704900AF1490 /* MainViewContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewContent.swift; sourceTree = "<group>"; };
@@ -682,6 +697,7 @@
 				A391D9892C4919FA0008D23F /* UserStore.swift */,
 				A391D98E2C4939F90008D23F /* StoreError.swift */,
 				A3A763722C521EF80088D5F5 /* LocationStore.swift */,
+				48646754BDA230262989DB81 /* SettingsStore.swift */,
 			);
 			path = Store;
 			sourceTree = "<group>";
@@ -869,6 +885,7 @@
 				A365660A2C556FF500C2E748 /* LocationsView.swift */,
 				A3A21D8A2C87362E00600C2C /* LocationsMapView.swift */,
 				A365660D2C55700200C2E748 /* SettingsView.swift */,
+				D34332BCA7EDECE33C77228F /* VPNSettingsView.swift */,
 				A365664A2C56C66500C2E748 /* HomeCard.swift */,
 				A365664D2C56C67500C2E748 /* RecentLocationsCard.swift */,
 				A36566532C57031600C2E748 /* Location+Extension.swift */,
@@ -945,6 +962,7 @@
 			isa = PBXGroup;
 			children = (
 				A33336BA2C464079004D8C8E /* ErrorNotifier.swift */,
+				6E6233DACB89D5EB9B84E60C /* NetworkPath.swift */,
 				A3A763662C509C0E0088D5F5 /* TunnelConfigurationExtension.swift */,
 				A3422DF12C3EA41100A3D867 /* WGAdapterAsync.swift */,
 			);
@@ -1398,6 +1416,7 @@
 				A33E30692C96B8AA001C0E89 /* VPNSwitch.swift in Sources */,
 				A3B962AE2F6004D5004A225D /* GoogleSignInManager.swift in Sources */,
 				A361CA752C94E6A600EB2CA3 /* LocationStore.swift in Sources */,
+				B132384CC4B60BF5304C507D /* SettingsStore.swift in Sources */,
 				A379AB092C950F5000BC55AA /* PlanManagement.swift in Sources */,
 				A361CA762C94E6A600EB2CA3 /* Location.swift in Sources */,
 				A379AB132C951CBA00BC55AA /* Response.swift in Sources */,
@@ -1431,6 +1450,7 @@
 				A361CA722C94E62700EB2CA3 /* TunnelObserver.swift in Sources */,
 				A379AB042C950F3B00BC55AA /* UserDataConsent.swift in Sources */,
 				A379AAEC2C950DB900BC55AA /* SettingsView.swift in Sources */,
+				BCD07D30A8D3D7A79CABB1EC /* VPNSettingsView.swift in Sources */,
 				A361CA682C94E5E400EB2CA3 /* DeviceStore.swift in Sources */,
 				A361CA812C94E90300EB2CA3 /* PlanRepository.swift in Sources */,
 				A361CA7D2C94E84C00EB2CA3 /* TunnelManagerSimulator.swift in Sources */,
@@ -1477,6 +1497,7 @@
 				A3422E002C3F802300A3D867 /* VPNApiService.swift in Sources */,
 				A3DED1012F00000000000002 /* DedicatedServer.swift in Sources */,
 				A365660E2C55700200C2E748 /* SettingsView.swift in Sources */,
+				A753EFC959765539D7ABFBAC /* VPNSettingsView.swift in Sources */,
 				A365664E2C56C67500C2E748 /* RecentLocationsCard.swift in Sources */,
 				A3B962B02F6004D5004A225D /* GoogleSignInManager.swift in Sources */,
 				A33336CE2C47A158004D8C8E /* StoreKeys.swift in Sources */,
@@ -1532,6 +1553,7 @@
 				A391D99C2C4954A00008D23F /* AuthViewModel.swift in Sources */,
 				A36565F82C52E5F900C2E748 /* TunnelConfiguration+UapiConfig.swift in Sources */,
 				A3A763732C521EF80088D5F5 /* LocationStore.swift in Sources */,
+				A59629BDA445C5F8BC463A2D /* SettingsStore.swift in Sources */,
 				A3422DC82C3562B700A3D867 /* Location.swift in Sources */,
 				A36566022C54600C00C2E748 /* AuthView.swift in Sources */,
 				A365660B2C556FF500C2E748 /* LocationsView.swift in Sources */,
@@ -1564,6 +1586,7 @@
 				A3422E012C3F802300A3D867 /* VPNApiService.swift in Sources */,
 				A3DED1012F00000000000003 /* DedicatedServer.swift in Sources */,
 				A365660F2C55700200C2E748 /* SettingsView.swift in Sources */,
+				43707B7F4FCFD7E96928CDEC /* VPNSettingsView.swift in Sources */,
 				A365664F2C56C67500C2E748 /* RecentLocationsCard.swift in Sources */,
 				A33336CF2C47A158004D8C8E /* StoreKeys.swift in Sources */,
 				A33336CA2C479D9F004D8C8E /* Device.swift in Sources */,
@@ -1619,6 +1642,7 @@
 				A391D99D2C4954A00008D23F /* AuthViewModel.swift in Sources */,
 				A36565F92C52E5F900C2E748 /* TunnelConfiguration+UapiConfig.swift in Sources */,
 				A3A763742C521EF80088D5F5 /* LocationStore.swift in Sources */,
+				777C99E83A8AD3CAB00A566C /* SettingsStore.swift in Sources */,
 				A3A21D8D2C8773E800600C2C /* RuntimeConfigMapView.swift in Sources */,
 				A3422DC92C3562B700A3D867 /* Location.swift in Sources */,
 				A36566032C54600C00C2E748 /* AuthView.swift in Sources */,
@@ -1639,6 +1663,7 @@
 				A391D9A32C4969D70008D23F /* UserCredentials.swift in Sources */,
 				A3422DD52C387A0600A3D867 /* Response.swift in Sources */,
 				A33336BB2C464079004D8C8E /* ErrorNotifier.swift in Sources */,
+				F733C4949AC16581784BF29D /* NetworkPath.swift in Sources */,
 				A391D9A12C4968130008D23F /* Types.swift in Sources */,
 				A33336CB2C479D9F004D8C8E /* Device.swift in Sources */,
 				A391D9AB2C49867A0008D23F /* UserStore.swift in Sources */,
@@ -1649,6 +1674,7 @@
 				A3422DD02C3879FD00A3D867 /* Request.swift in Sources */,
 				A3422DDB2C387A8100A3D867 /* VPNState.swift in Sources */,
 				A3A763752C5223120088D5F5 /* LocationStore.swift in Sources */,
+				E80BBCD3C83E7017E927A7B2 /* SettingsStore.swift in Sources */,
 				A3A763642C501B210088D5F5 /* VPNOrchestratorState.swift in Sources */,
 				A391D9912C4939F90008D23F /* StoreError.swift in Sources */,
 				A3A7636D2C51877B0088D5F5 /* VPNSessionStore.swift in Sources */,
@@ -1679,6 +1705,7 @@
 				A391D9A42C4969D70008D23F /* UserCredentials.swift in Sources */,
 				A3422DD62C387A0600A3D867 /* Response.swift in Sources */,
 				A33336BC2C464079004D8C8E /* ErrorNotifier.swift in Sources */,
+				661D3B2960363196078E3496 /* NetworkPath.swift in Sources */,
 				A391D9A22C4968130008D23F /* Types.swift in Sources */,
 				A33336CC2C479D9F004D8C8E /* Device.swift in Sources */,
 				A391D9AC2C49867B0008D23F /* UserStore.swift in Sources */,
@@ -1689,6 +1716,7 @@
 				A3422DD12C3879FD00A3D867 /* Request.swift in Sources */,
 				A3422DDC2C387A8100A3D867 /* VPNState.swift in Sources */,
 				A3A763762C5223130088D5F5 /* LocationStore.swift in Sources */,
+				7D01368C35FF6BC42952E9DD /* SettingsStore.swift in Sources */,
 				A3A763652C501B210088D5F5 /* VPNOrchestratorState.swift in Sources */,
 				A391D9922C4939F90008D23F /* StoreError.swift in Sources */,
 				A3A7636E2C51877B0088D5F5 /* VPNSessionStore.swift in Sources */,
@@ -1724,6 +1752,7 @@
 				A361CA492C94D04A00EB2CA3 /* UserStore.swift in Sources */,
 				A361CA4A2C94D04A00EB2CA3 /* StoreError.swift in Sources */,
 				A361CA4B2C94D04A00EB2CA3 /* LocationStore.swift in Sources */,
+				EA0D769D3001EBDBC8598F7C /* SettingsStore.swift in Sources */,
 				A361CA4C2C94D04A00EB2CA3 /* DataRepository.swift in Sources */,
 				A361CA4D2C94D04A00EB2CA3 /* Request.swift in Sources */,
 				A361CA4E2C94D04A00EB2CA3 /* Response.swift in Sources */,
@@ -1745,6 +1774,7 @@
 				A361CA5D2C94D04A00EB2CA3 /* VPNOrchestrator.swift in Sources */,
 				A361CA5E2C94D04A00EB2CA3 /* VPNOrchestratorState.swift in Sources */,
 				A361CA5F2C94D04A00EB2CA3 /* ErrorNotifier.swift in Sources */,
+				226D4A3397A7921B3543D14C /* NetworkPath.swift in Sources */,
 				A361CA602C94D04A00EB2CA3 /* TunnelConfigurationExtension.swift in Sources */,
 				A361CA612C94D04A00EB2CA3 /* WGAdapterAsync.swift in Sources */,
 			);

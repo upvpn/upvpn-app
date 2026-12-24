@@ -41,13 +41,15 @@ struct LocationsView: View {
             ForEach(Location.countries(from: filteredLocations)) { country in
                 Section(country.name) {
                     ForEach(country.locations) { location in
+                        // a row shows its location as last fetched (see LocationView), so
+                        // the list keeps its identity, and with it its scroll position and
+                        // refresh indicator, when locations are updated
                         LocationView(location: location)
                             .tag(location)
                     }
                 }
             }
         }
-        .id(locationViewModel.locationsLastUpdated)
         .modifier(OwnSearchField(text: $ownSearch, isOwn: searchText == nil))
         .onChange(of: tiers) { tiers in
             // the filtered tier is gone from the list (e.g. free locations no longer offered)
@@ -56,7 +58,7 @@ struct LocationsView: View {
             }
         }
         .refreshable {
-            locationViewModel.reload()
+            await locationViewModel.refresh()
         }
         .onAppear {
             locationViewModel.reload()

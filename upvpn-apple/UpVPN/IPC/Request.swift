@@ -19,3 +19,10 @@ enum Request : Codable {
         try JSONEncoder().encode(self)
     }
 }
+
+/// Keys the network extension adds to the interface section of the runtime configuration
+/// WireGuard reports (see `Request.getRuntimeConfiguration`), with comma separated values
+enum RuntimeConfigurationKey {
+    static let addresses = "upvpn_addresses"
+    static let dns = "upvpn_dns"
+}
