@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import { DateTime } from "luxon";
 import { Server } from "lucide-react";
 import LocationContext, {
@@ -12,6 +12,7 @@ import DedicatedServerContext, {
 } from "../context/DedicatedServerContext";
 import { VpnStatus } from "../lib/types";
 import { isDedicatedLocation } from "../lib/dedicated";
+import { END_SESSION_THRESHOLD_MS, sessionBeingSetUp } from "../lib/util";
 import LocationSelector from "./LocationSelector";
 import Shield from "./ui/Shield";
 import Switch from "./ui/Switch";
@@ -29,6 +30,41 @@ const PROGRESS: Partial<
   Connecting: { message: "Connecting", percent: 95 },
 };
 
+// Whether the session which is being set up can be ended: it was asked for
+// long enough ago. Nothing else renders the card when that time comes.
+const useEndAllowed = (requestedAt: number | undefined): boolean => {
+  const endAllowedAt =
+    requestedAt === undefined
+      ? undefined
+      : requestedAt + END_SESSION_THRESHOLD_MS;
+
+  // the time which is known to have come: that of another session allows
+  // nothing for this one
+  const [reached, setReached] = useState<number>();
+
+  useEffect(() => {
+    if (endAllowedAt === undefined) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setReached(endAllowedAt),
+      Math.max(0, endAllowedAt - performance.now())
+    );
+    return () => clearTimeout(timer);
+  }, [endAllowedAt]);
+
+  return endAllowedAt !== undefined && reached === endAllowedAt;
+};
+
+// The steps in which a session can be ended early. Not once the server is
+// ready: from there the device is quick to connect.
+const END_EARLY: VpnStatus["type"][] = [
+  "Requesting",
+  "Accepted",
+  "ServerCreated",
+  "ServerRunning",
+];
+
 const Line = () => <div className="h-px flex-1 bg-line" />;
 
 // The state of the VPN, where it connects to, and the switch which turns it
@@ -38,9 +74,10 @@ function HomeCard() {
     LocationContext
   ) as LocationContextInterface;
 
-  const { vpnStatus, vpnStatusKnown, connect, disconnect } = useContext(
-    VpnStatusContext
-  ) as VpnStatusContextInterface;
+  const { vpnStatus, vpnStatusKnown, requestedAt, connect, disconnect } =
+    useContext(VpnStatusContext) as VpnStatusContextInterface;
+
+  const endAllowed = useEndAllowed(requestedAt);
 
   const { servers } = useContext(
     DedicatedServerContext
@@ -61,14 +98,24 @@ function HomeCard() {
     ? "VPN is off"
     : "Loading";
 
-  // a session being set up or ended is left to finish
   const switchChecked = connected || progress !== undefined;
+  // A session being set up is left to it at first, and can be ended early
+  // when that takes long. One being ended is left to finish.
+  const settingUp = sessionBeingSetUp(vpnStatus);
+  const canEndEarly =
+    settingUp !== undefined &&
+    END_EARLY.includes(vpnStatus.type) &&
+    endAllowed;
   // not before the daemon has told the status: a session may be active
   const switchEnabled =
-    connected || (off && vpnStatusKnown && selected !== undefined);
+    connected ||
+    canEndEarly ||
+    (off && vpnStatusKnown && selected !== undefined);
 
   const onSwitch = () => {
-    if (connected) {
+    if (canEndEarly) {
+      disconnect(settingUp);
+    } else if (connected) {
       const location = selected ? selected : locations[0];
       disconnect(location);
     } else if (off) {

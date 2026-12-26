@@ -58,6 +58,25 @@ export const isVpnInProgress = (vpnStatus: VpnStatus | undefined) => {
     return false;
 };
 
+// A session which is not yet connected can be ended by the user only after
+// this much time since it was asked for, as in the mobile apps.
+export const END_SESSION_THRESHOLD_MS = 10000;
+
+// where to, when a session is being set up: asked for and not yet connected
+export const sessionBeingSetUp = (vpnStatus: VpnStatus): Location | undefined => {
+    switch (vpnStatus.type) {
+        case "Requesting":
+        case "Accepted":
+        case "ServerCreated":
+        case "ServerRunning":
+        case "ServerReady":
+        case "Connecting":
+            return vpnStatus.payload;
+        default:
+            return undefined;
+    }
+};
+
 export const isOffline = (error: UiError): boolean => {
     if (error.type === "DaemonIsOffline") {
         return true;

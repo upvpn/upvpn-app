@@ -38,6 +38,9 @@ export interface VpnStatusContextInterface {
   vpnStatus: VpnStatus;
   // false at launch, until the daemon has told the status
   vpnStatusKnown: boolean;
+  // performance.now() of when the session being set up was asked for,
+  // undefined when none is
+  requestedAt: number | undefined;
   connect: (location: Location) => void;
   disconnect: (location: Location) => void;
   getVpnStatus: () => void;
@@ -56,6 +59,7 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
     loading: false,
     known: false,
     vpnStatus: initialVpnStatus,
+    requestedAt: undefined,
   };
 
   const navigate = useNavigate();
@@ -69,7 +73,11 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
 
   const applyIfCurrent = (since: number, vpnStatus: VpnStatus) => {
     if (since === changes.current) {
-      dispatch({ type: VpnStatusActionKind.VpnStatus, payload: vpnStatus });
+      dispatch({
+        type: VpnStatusActionKind.VpnStatus,
+        payload: vpnStatus,
+        at: performance.now(),
+      });
     }
   };
 
@@ -88,7 +96,11 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
   const connect = (location: Location) => {
     const callConnect = async () => {
       const since = ++changes.current;
-      dispatch({ type: VpnStatusActionKind.Connect, payload: location });
+      dispatch({
+        type: VpnStatusActionKind.Connect,
+        payload: location,
+        at: performance.now(),
+      });
       try {
         let vpn_status: VpnStatus = await invoke<VpnStatus>("connect", {
           location: location,
@@ -146,6 +158,7 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
         dispatch({
           type: VpnStatusActionKind.VpnStatus,
           payload: event.payload,
+          at: performance.now(),
         });
       });
     };
@@ -207,6 +220,7 @@ export const VpnStatusProvider = ({ children }: { children: ReactNode }) => {
       value={{
         vpnStatus: state.vpnStatus,
         vpnStatusKnown: state.known,
+        requestedAt: state.requestedAt,
         connect,
         disconnect,
         getVpnStatus,

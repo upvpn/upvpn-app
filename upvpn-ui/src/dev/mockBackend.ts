@@ -182,10 +182,14 @@ export const installMockBackend = () => {
         timers = [];
     };
 
+    // ?slow: a session takes long to set up, long enough to end it early
+    const slow = asked.has("slow") ? 6 : 1;
+
     const connect = (to: Location): VpnStatus => {
         clearTimers();
         let after = 0;
-        for (const [type, duration] of SETTING_UP) {
+        for (const [type, base] of SETTING_UP) {
+            const duration = base * slow;
             const at = after;
             timers.push(
                 setTimeout(() => setStatus({ type, payload: to } as VpnStatus), at)
